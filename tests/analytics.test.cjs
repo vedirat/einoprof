@@ -221,3 +221,33 @@ test("compact inputs expand lazily and export as ordinary arrays after summariza
     ],
   });
 });
+
+const spikeEvidence = require("node:vm").runInNewContext(
+  "(" + html.slice(html.indexOf("function spikeEvidence("), html.indexOf("function exchange(g, p)")) + ")",
+  { TextEncoder },
+);
+const previousCall = {
+  Completion: 11460,
+  Output: { response_meta: { usage: { completion_token_details: { reasoning_tokens: 11095 } } } },
+};
+test("spike diagnostics separate carried reasoning, text, calls and tool results", () => {
+  const result = spikeEvidence(previousCall, [
+    { role: "assistant", content: "ok", reasoning_content: "я".repeat(5000), tool_calls: [{ id: "1" }] },
+    { role: "tool", tool_name: "lookup", content: "small" },
+  ]);
+  assert.equal(result.output, 11460);
+  assert.equal(result.reasoning, 11095);
+  assert.equal(result.largest.kind, "reasoning");
+  assert.equal(result.largest.bytes, 10000);
+  assert.equal(result.parts.map((p) => p.kind).join(), "reasoning,text,calls,tool");
+});
+test("generation usage alone is never counted as added input", () => {
+  const result = spikeEvidence(previousCall, [
+    { role: "assistant", content: "", response_meta: previousCall.Output.response_meta },
+    { role: "tool", content: "ok" },
+  ]);
+  assert.equal(result.parts.length, 1);
+  assert.equal(result.largest.bytes, 2);
+  assert.equal(spikeEvidence(previousCall, null).largest, null);
+  assert.equal(spikeEvidence({ Reasoning: 300 }, []).reasoning, 300);
+});

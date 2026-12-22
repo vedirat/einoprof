@@ -1134,7 +1134,6 @@
       color: var(--ink);
       margin: 6px 0;
     }
-    .exchange .source,
     .exchangeTitle {
       display: flex;
       gap: 10px;
@@ -1144,13 +1143,112 @@
     .exchangeTitle {
       margin: 14px 0 9px;
     }
-    .exchange .source {
-      padding: 13px;
-      background: var(--tint);
-      border-radius: 3px;
+    .spikeHead, .partHeading, .generation, .spikeHead > div {
+      display: flex;
+      align-items: baseline;
+      flex-wrap: wrap;
+      gap: 8px;
     }
-    .exchange .source button {
+    .spikeHead, .partHeading {
+      justify-content: space-between;
+      margin-bottom: 6px;
+    }
+    .spikeHead strong {
+      color: var(--bad);
+      font: 600 24px var(--mono);
+    }
+    .spikeHead span {
+      margin-left: 6px;
+      font-family: var(--mono);
+    }
+    .partHeading {
+      margin-top: 18px;
+      font-size: 12px;
+    }
+    .partHeading span {
+      color: var(--muted);
+    }
+    .exchange .inputPart {
+      display: grid;
+      grid-template-columns: minmax(0, 2fr) minmax(40px, 3fr) 85px;
+      align-items: center;
+      gap: 12px;
+      padding: 9px 10px;
+      font-size: 12px;
+      border-bottom: 1px solid var(--line);
+    }
+    .inputPart + .note {
+      margin-top: 7px;
+    }
+    .inputPart b {
+      text-align: right;
+      font-family: var(--mono);
+    }
+    .inputPart.largest {
+      background: var(--tint);
+      font-weight: 600;
+    }
+    .partTrack {
+      background: var(--line);
+      border-radius: 4px;
+      overflow: hidden;
+    }
+    .partTrack i {
+      display: block;
+      height: 6px;
+      background: var(--muted);
+    }
+    .largest .partTrack i {
+      background: var(--accent);
+    }
+    .generation {
+      margin: 10px 0 6px;
+      padding: 9px 12px;
+      background: var(--bg);
+      gap: 9px 22px;
+    }
+    .generation b {
+      margin-left: 6px;
+      font: 500 15px var(--mono);
+    }
+    .exchangeControls {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(min(100%, 196px), 1fr));
+      gap: 8px;
+      margin: 14px 0;
+    }
+    .exchangeControls button {
+      justify-content: flex-start;
+      height: auto;
+      min-height: 46px;
+      padding: 10px 12px;
+      background: var(--tint);
+      border-color: color-mix(in srgb, var(--accent) 35%, var(--line));
+      border-radius: 6px;
+      white-space: normal;
+      text-align: left;
+      font-size: 13px;
+      font-weight: 600;
+    }
+    .exchangeControls button:hover,
+    .exchangeControls button[aria-expanded="true"] {
+      color: var(--accent);
+      border-color: var(--accent);
+    }
+    .exchangeControls svg {
+      color: var(--accent);
+      width: 18px;
+      height: 18px;
+    }
+    .exchangeControls svg:last-child {
       margin-left: auto;
+    }
+    .exchangeControls [aria-expanded="true"] svg:last-child {
+      transform: rotate(180deg);
+    }
+    .exchangeBody {
+      padding: 0 12px;
+      border-left: 2px solid var(--accent);
     }
     #analysis .exchange .raw {
       border: 0;
@@ -3023,6 +3121,15 @@
           const b = e.target.closest("button");
           if (!b) return;
           const ds = b.dataset;
+          if (ds.exchange) {
+            const open = b.getAttribute("aria-expanded") !== "true";
+            for (const button of b.parentElement.children) {
+              const active = open && button === b;
+              button.setAttribute("aria-expanded", String(active));
+              $(button.dataset.exchange).hidden = !active;
+            }
+            return;
+          }
           if (ds.mode) {
             execution = ds.mode === "flow";
             graphView();
@@ -3570,7 +3677,7 @@
           }<div id="chosen"></div></section>
  <section class="surface pad"><div class="topline"><h2>Possible spikes</h2><span class="count">All agents · ${spikes.size}</span></div>
  ${allAlerts.map(({ g: item, point: p }) => `<button class="callCard ${chosen === p.s.ID ? "active" : ""}" data-point="${keyOf(item)}" data-call="${p.s.ID}"><strong class="alert">${plus(p.delta)} tokens</strong><span class="note">${titleOf(item)} · Call ${p.index}</span><span class="note">Typical step ${plus(p.typical)} · Threshold ${num(p.threshold)}</span></button>`).join("") || '<p class="note">No spikes flagged.</p>'}
- <p class="note">${agents.reduce((n, item) => n + item.checked, 0)} changes checked across all agents. Each baseline needs 7 comparable calls.</p>
+ <p class="note">Changes checked across all agents · ${num(agents.reduce((n, item) => n + item.checked, 0))}. Each baseline needs 7 comparable calls.</p>
  <details><summary>How detection works</summary><p class="note">Each agent invocation has a separate baseline. We compare input growth to the previous 5–12 steps. A flag requires at least 2,048 new tokens, 25% of the previous input, 4× the median step and 6 scaled median absolute deviations above that median.</p><p class="note">Missing usage, failures, overlaps, model changes and decreases reset the baseline. A spike may be intentional. Token counts alone cannot identify its cause.</p></details></section></div>`;
           if (overview && agents.length > 18) {
             chartObserver = new IntersectionObserver(
@@ -3608,6 +3715,35 @@
           show("context");
           $("chosen").scrollIntoView({ block: "start" });
         }
+        // Usage describes generation. Only fields present in the new input
+        // provide evidence of what was carried forward to this call.
+        function spikeEvidence(previous, changes) {
+          const usage = previous.Output?.response_meta?.usage;
+          const output = previous.Completion || usage?.completion_tokens;
+          const reasoning = previous.Reasoning || usage?.completion_token_details?.reasoning_tokens;
+          const encoder = new TextEncoder();
+          const parts = [];
+          for (const [i, m] of (changes || []).entries()) {
+            function add(label, value, kind) {
+              if (value == null || value === "" || (Array.isArray(value) && !value.length)) return;
+              const text = typeof value === "string" ? value : JSON.stringify(value);
+              parts.push({ i, label, value, kind, bytes: encoder.encode(text).length });
+            }
+            const role = m?.role;
+            if (!role) {
+              add("Message", m, "text");
+              continue;
+            }
+            const title = role === "tool" ? (m.tool_name || "Tool") + " result"
+              : role === "assistant" ? "Assistant text" : role;
+            add("Assistant reasoning", m.reasoning_content, "reasoning");
+            add(title, m.content, role === "tool" ? "tool" : "text");
+            add("Tool calls", m.tool_calls, "calls");
+            add(title + " · parts", m.multi_content ?? m.user_input_multi_content ?? m.assistant_output_multi_content, "parts");
+          }
+          const largest = parts.reduce((a, b) => (!a || b.bytes > a.bytes ? b : a), null);
+          return { output, reasoning, parts, largest };
+        }
         function exchange(g, p) {
           const s = p.s,
             previous = g.models[p.index - 2];
@@ -3632,14 +3768,11 @@
             return v;
           };
           const code = (v) => "<pre>" + (typeof v === "string" ? esc(v) : esc(json(v))) + "</pre>";
-          const bytes = (v) => new TextEncoder().encode(typeof v === "string" ? v : JSON.stringify(v)).length;
           const size = (n) => (n >= 1024 ? (n / 1024).toFixed(1) + " KiB" : num(n) + " B");
-          const newMessages = changes?.map((m, i) => ({ m, i, length: bytes(m?.content || m) })) || [];
-          const largest = newMessages.reduce((a, b) => (!a || b.length > a.length ? b : a), null);
-          const toolMessages = newMessages.filter((x) => x.m?.role === "tool");
+          const { output, reasoning, parts, largest } = spikeEvidence(previous, changes);
           const matched = new Map();
-          for (const { m, i } of toolMessages) {
-            if (!m.tool_call_id) continue;
+          for (const [i, m] of (changes || []).entries()) {
+            if (m?.role !== "tool" || !m.tool_call_id) continue;
             const candidates = g.tools.filter(
               (t) =>
                 t.CallID === m.tool_call_id &&
@@ -3649,19 +3782,44 @@
             );
             if (candidates.length === 1) matched.set(i, candidates[0]);
           }
-          let overview = "";
+          const carried = parts.some((part) => part.kind === "reasoning");
+          const split = reasoning > 0 && output >= reasoning;
+          let overview = `<div class="spikeHead">
+            <div><strong>${plus(p.delta)}</strong> input tokens <span>${num(previous.Prompt)} → ${num(s.Prompt)}</span></div>
+            <div>${jump(previous, "Call " + (p.index - 1) + " · #" + previous.ID)} → ${jump(s, "Call " + p.index + " · #" + s.ID)}</div>
+          </div>
+          <div class="note">${titleOf(g)} · ${esc(name(s))} · Typical change ${plus(p.typical)} · Threshold ${num(p.threshold)}</div>`;
+          if (output || reasoning) {
+            overview += `<div class="generation">
+              <div><small>Call ${p.index - 1} output</small><b>${output ? num(output) + " tokens" : "Unavailable"}</b></div>
+              ${split ? `<div><small>Reasoning</small><b>${num(reasoning)}</b></div>
+                  <div><small>Other output</small><b>${num(output - reasoning)}</b></div>`
+                : `<div><small>Reasoning</small><b>${reasoning ? num(reasoning) : "Unreported"}</b></div>`}
+            </div>`;
+          }
+          let breakdown = "";
           if (largest) {
-            const { m, length, i } = largest,
-              t = matched.get(i);
-            const title =
-              m?.role === "tool" ? (m.tool_name || t?.Name || "Tool") + " result" : m?.role || "Message";
-            overview = `<div class="source"><b>Largest new message</b> <span>${esc(title)} · ${size(length)}</span>${t ? jump(t, "Tool call #" + t.ID + icon("right")) : ""}</div>`;
+            breakdown += `<div class="partHeading"><b>Added to call ${p.index}</b><span>Size in bytes</span></div>`;
+            const ranked = [...parts].sort((a, b) => b.bytes - a.bytes);
+            breakdown += ranked.map((part) => {
+              const tool = matched.get(part.i);
+              const link = tool && part.kind === "tool" ? jump(tool, "#" + tool.ID) : "";
+              return `<div class="inputPart ${part === largest ? "largest" : ""}">
+                <div><span>${esc(part.label)}</span> ${link}</div>
+                <div class="partTrack"><i style="width:${100 * part.bytes / largest.bytes}%"></i></div>
+                <b>${num(part.bytes)}</b></div>`;
+            }).join("");
+            breakdown += '<div class="note">Only the total input token count is available. Bars compare recorded byte sizes.</div>';
+          }
+          if (carried && reasoning) {
+            breakdown += '<div class="note">The request includes reasoning text. The reasoning count measures the previous output only.</div>';
+          } else if (reasoning && appended) {
+            breakdown += '<div class="note">No separate reasoning text appears in the added messages.</div>';
           }
           let request = "";
           if (!appended) {
             request =
-              '<p class="note">The previous input is not an exact prefix. Showing the recorded request without attributing the change.</p>' +
-              code(input);
+              '<p class="note">The previous input is not an exact prefix. We cannot isolate the added messages or attribute this change.</p>';
           } else if (!changes.length) {
             request =
               '<p class="note">No new messages in the recorded input. The token change cannot be attributed to a message.</p>';
@@ -3674,35 +3832,29 @@
               " added since call " +
               (p.index - 1) +
               "</p>";
-            request += newMessages
-              .map(({ m, i, length }) => {
-                const t = matched.get(i);
-                if (m?.role === "tool") {
-                  return `<div class="exchangeTitle">${badge("Tool")}<b>${esc(m.tool_name || t?.Name || "Tool")}</b><small>${esc(m.tool_call_id || "")} · ${size(length)}</small>${t ? jump(t, "#" + t.ID) : ""}</div><div class="exchangeGrid">${t ? "<div><small>Tool request</small>" + code(t.Input) + "</div>" : ""}<div><small>Tool response in model input</small>${code(pretty(m.content ?? m))}</div></div>`;
-                }
-                if (
-                  m?.role === "assistant" &&
-                  !m.content &&
-                  m.tool_calls?.length &&
-                  m.tool_calls.every(
-                    (c) => c.id && Array.from(matched.values()).some((t) => t.CallID === c.id),
-                  )
-                )
-                  return raw("Previous assistant tool call", m);
-                return (
-                  '<div class="exchangeTitle"><b>' +
-                  esc(m?.role || "Message") +
-                  "</b><small>" +
-                  size(length) +
-                  "</small></div>" +
-                  code(m?.content || m)
-                );
-              })
-              .join("");
+            request += parts.map(({ i, label, value, kind, bytes }) => {
+              const t = matched.get(i);
+              const title = esc(label) + " · " + size(bytes);
+              if (kind === "reasoning" || kind === "calls") return raw(title, value);
+              if (kind === "tool") {
+                return `<div class="exchangeTitle">${badge("Tool")}<b>${title}</b><small>${esc(changes[i].tool_call_id || "")}</small>${t ? jump(t, "#" + t.ID) : ""}</div><div class="exchangeGrid">${t ? "<div><small>Tool request</small>" + code(t.Input) + "</div>" : ""}<div><small>Tool response in model input</small>${code(pretty(value))}</div></div>`;
+              }
+              return '<div class="exchangeTitle"><b>' + title + "</b></div>" + code(value);
+            }).join("");
           }
-          return `<section class="exchange">${overview}<h3>Model request · Call ${p.index}</h3>${request}${raw("Full model request", input)}
- <h3>Model response · Call ${p.index}</h3>${code(s.Output)}
- <p class="note">Sizes refer to message content in bytes. The token change covers the entire input. This response was generated after the increase.</p></section>`;
+          const sections = [
+            ...(parts.length ? [["added", "expand", "Inspect added messages", request]] : []),
+            ["response", "ChatModel", "Model response",
+              '<p class="note">Generated after the input increased.</p>' + code(s.Output)],
+          ];
+          const controls = sections.map(([id, glyph, label]) =>
+            `<button data-exchange="spike-${id}" aria-controls="spike-${id}" aria-expanded="false">
+              ${icon(glyph)}${label}${icon("down")}</button>`).join("");
+          const bodies = sections.map(([id, , , content]) =>
+            `<div class="exchangeBody" id="spike-${id}" hidden>${content}</div>`).join("");
+          return `<section class="exchange">${overview}
+            <div class="exchangeControls" role="group" aria-label="Call ${p.index}">${controls}</div>
+            ${bodies}${breakdown}${parts.length ? "" : request}</section>`;
         }
 
         function drawChart() {
@@ -3720,10 +3872,10 @@
           }
           if ($("chosen").dataset.selected === String(chosen)) return;
           $("chosen").dataset.selected = chosen;
-          $("chosen").innerHTML =
+          $("chosen").innerHTML = spikes.has(chosen) ? exchange(current, p) :
             `<div class="topline"><h3>${titleOf(current)} · Call ${p.index} · ${esc(name(p.s))}</h3>${jump(p.s, "Open #" + chosen + " in timeline " + icon("right"))}</div>
  <div class="metricRow">${metric("Input", p.s.Prompt ? num(p.s.Prompt) : "—") + metric("Change", plus(p.delta)) + metric("Typical step", plus(p.typical)) + metric("Flag threshold", plus(p.threshold))}</div>
- <div class="${spikes.has(chosen) ? "alert" : "note"}">${p.reason}</div>${spikes.has(chosen) ? exchange(current, p) : ""}`;
+ <div class="note">${p.reason}</div>`;
           for (const b of panel.querySelectorAll(".callCard"))
             b.classList.toggle("active", +b.dataset.call === chosen);
         }
@@ -3765,10 +3917,14 @@
               b = y(s.Prompt),
               alert = spikes.has(s.ID),
               picked = chosen === s.ID;
+            if (alert) {
+              dots += `<path d="M${x(i - 1)} ${y(g.models[i - 1].Prompt)}L${a} ${b}" stroke="var(--bad)" stroke-width="3" pointer-events="none"/>`;
+            }
             path += (move ? "M" : "L") + a + " " + b;
             move = false;
             if (!picked && !alert && i % stride && i !== g.models.length - 1) return;
-            const caption = "Call " + (i + 1) + " · " + num(s.Prompt) + " input tokens";
+            const caption = "Call " + (i + 1) + " · " + num(s.Prompt) + " input tokens" +
+              (alert ? " · Spike " + plus(spikes.get(s.ID).delta) : "");
             dots += `<g class="point" role="button" tabindex="0" aria-label="${caption}" data-call="${s.ID}"><title>${caption}</title>
  ${picked ? '<path stroke="var(--muted)" stroke-dasharray="4 4" d="M' + a + " " + b + "V" + y1 + '"/>' : ""}
  <circle cx="${a}" cy="${b}" r="${picked ? 7 : alert ? 6 : Math.max(2, Math.min(4, (x1 - x0) / g.models.length / 3))}" stroke="${picked ? "var(--ink)" : "var(--paper)"}" stroke-width="1.5" fill="${alert ? "var(--bad)" : "var(--accent)"}"/></g>`;

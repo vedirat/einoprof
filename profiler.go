@@ -50,6 +50,7 @@ type span struct {
 	Error                      string
 	Prompt, Completion, Tokens int
 	Cached                     int `json:",omitempty"`
+	Reasoning                  int `json:",omitempty"`
 }
 
 // Config controls report output. The zero value uses the working directory.
@@ -180,6 +181,8 @@ func (s *span) result(v any) any {
 			if u := m.TokenUsage; u != nil {
 				s.Prompt, s.Completion, s.Tokens = u.PromptTokens, u.CompletionTokens, u.TotalTokens
 				s.Cached = u.PromptTokenDetails.CachedTokens
+				// Some adapters supply reasoning usage only on the callback.
+				s.Reasoning = u.CompletionTokensDetails.ReasoningTokens
 			} else if usage != nil {
 				s.Prompt, s.Completion, s.Tokens = usage.PromptTokens, usage.CompletionTokens, usage.TotalTokens
 				s.Cached = usage.PromptTokenDetails.CachedTokens

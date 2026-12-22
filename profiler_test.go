@@ -147,3 +147,14 @@ func TestCacheReadsIncludedInPrompt(t *testing.T) {
 		}
 	}
 }
+
+func TestSpikeReasoningFromCallback(t *testing.T) {
+	s := span{Kind: "ChatModel"}
+	s.result(&model.CallbackOutput{TokenUsage: &model.TokenUsage{
+		PromptTokens: 21770, CompletionTokens: 11460,
+		CompletionTokensDetails: model.CompletionTokensDetails{ReasoningTokens: 11095},
+	}})
+	if s.Reasoning != 11095 || s.Completion != 11460 || s.Tokens != 33230 {
+		t.Fatalf("unexpected usage %+v", s)
+	}
+}
