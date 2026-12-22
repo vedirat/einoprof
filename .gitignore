@@ -1,0 +1,8 @@
+.DS_Store
+/dist/
+/reports/
+/demo
+/einoprof
+/node_modules/
+*.eino.json
+/trace-*.html

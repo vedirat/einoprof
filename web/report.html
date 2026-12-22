@@ -1,0 +1,3684 @@
+<!doctype html>
+<html lang="en" class="dark">
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta
+    http-equiv="Content-Security-Policy"
+    content="default-src 'none'; font-src data:; style-src 'unsafe-inline'; script-src 'unsafe-inline'"
+  />
+  <title>Eino Profiler</title>
+  <style>
+    @font-face {
+      font-family: Inter;
+      src: url(data:font/woff2;base64,FONT_LATIN);
+      font-weight: 100 900;
+    }
+    @font-face {
+      font-family: Inter;
+      src: url(data:font/woff2;base64,FONT_CYR);
+      unicode-range: U+0400-04FF;
+      font-weight: 100 900;
+    }
+    @font-face {
+      font-family: TraceMono;
+      src: url(data:font/woff2;base64,FONT_MONO);
+      font-weight: 100 800;
+    }
+    * {
+      box-sizing: border-box;
+    }
+    :root {
+      --mono: TraceMono, ui-monospace, monospace;
+      --ink: #20232a;
+      --muted: #626875;
+      --line: #d9dce2;
+      --paper: #fff;
+      --bg: #f7f8fa;
+      --soft: #f0f2f5;
+      --accent: #6643cb;
+      --tint: #eee9fc;
+      --good: #087b5b;
+      --bad: #bf3345;
+      --code: #225caa;
+      --gutter: #878b95;
+      --row: 31px;
+      color-scheme: light;
+    }
+    .dark {
+      --ink: #e2e3e8;
+      --muted: #a1a5af;
+      --line: #303238;
+      --paper: #18191d;
+      --bg: #141519;
+      --soft: #202126;
+      --accent: #b69afa;
+      --tint: #302a43;
+      --good: #78c7a2;
+      --bad: #ff8e88;
+      --code: #92bce9;
+      --gutter: #80848f;
+      color-scheme: dark;
+    }
+    .dark .Agent {
+      --c: #af92f1;
+    }
+    .dark .ChatModel {
+      --c: #7ba5d8;
+    }
+    .dark .Tool {
+      --c: #6dbfa7;
+    }
+    .dark input::placeholder {
+      color: var(--muted);
+    }
+    .dark ::selection {
+      background: #6443ad;
+      color: white;
+    }
+    body {
+      margin: 0;
+      background: var(--bg);
+      font:
+        13px Inter,
+        Arial,
+        sans-serif;
+      color: var(--ink);
+      letter-spacing: -0.015em;
+    }
+    header,
+    main {
+      padding: 0;
+    }
+    nav,
+    article,
+    aside {
+      background: var(--paper);
+      border-bottom: 1px solid var(--line);
+    }
+    header,
+    .flex,
+    button,
+    .ico,
+    .badge,
+    .controls,
+    .line,
+    .stats,
+    .cell,
+    .tabs {
+      display: flex;
+      align-items: center;
+      gap: 9px;
+    }
+    header {
+      height: 49px;
+      padding: 0 16px;
+      gap: 10px;
+    }
+    .logo {
+      color: var(--accent);
+      display: flex;
+    }
+    .logo svg {
+      height: 22px;
+      width: 22px;
+      stroke-width: 2.8;
+      stroke-linecap: square;
+    }
+    strong {
+      font-size: 14px;
+      font-weight: 640;
+      letter-spacing: -0.025em;
+      white-space: nowrap;
+    }
+    #mode {
+      color: var(--gutter);
+      font-size: 16px;
+      padding-inline: 2px;
+    }
+    #date {
+      font: 11px var(--mono);
+      margin-right: 8px;
+    }
+    #date svg {
+      display: none;
+    }
+    .spacer {
+      flex: 1;
+    }
+    small,
+    .muted {
+      color: var(--muted);
+      font-size: 12px;
+    }
+    button,
+    input {
+      font: inherit;
+      color: inherit;
+      letter-spacing: inherit;
+    }
+    button {
+      cursor: pointer;
+      border: 1px solid var(--line);
+      background: var(--paper);
+      border-radius: 3px;
+      padding: 0 12px;
+      height: 28px;
+      justify-content: center;
+      font-weight: 540;
+      white-space: nowrap;
+    }
+    button:hover,
+    .line:hover {
+      background: var(--soft);
+      color: var(--accent);
+    }
+    button:disabled {
+      opacity: 0.45;
+      cursor: default;
+    }
+    svg {
+      height: 16px;
+      width: 16px;
+      fill: none;
+      stroke: currentColor;
+      stroke-width: 1.8;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+      flex: none;
+    }
+    .square {
+      width: 28px;
+      padding: 0;
+    }
+    .bare {
+      background: none;
+      border: 0;
+      padding: 0;
+      width: 26px;
+      height: 26px;
+      color: var(--muted);
+    }
+    h1 {
+      margin: 0;
+      font-size: 14px;
+      font-weight: 550;
+      letter-spacing: -0.015em;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .badge {
+      color: var(--muted);
+      gap: 7px;
+      font-size: 11px;
+      margin-left: 7px;
+      white-space: nowrap;
+    }
+    .badge:not(.fail)::before {
+      color: var(--good);
+    }
+    .badge:before,
+    .dot {
+      content: "";
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: currentColor;
+      display: inline-block;
+    }
+    .fail {
+      color: var(--bad) !important;
+    }
+    #rail {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      border-bottom: 1px solid var(--line);
+      background: var(--paper);
+      padding: 0 16px;
+      gap: 0 16px;
+    }
+    .stats {
+      gap: 16px;
+      min-height: 34px;
+      flex-wrap: wrap;
+    }
+    .cell {
+      gap: 6px;
+      font-size: 12px;
+    }
+    .cell small {
+      font-size: 11px;
+    }
+    .cell b {
+      font: 540 12px var(--mono);
+      color: var(--ink);
+    }
+    .ico {
+      color: var(--c);
+      width: 17px;
+      height: 17px;
+      justify-content: center;
+      flex: none;
+    }
+    .ico svg {
+      stroke-width: 1.65;
+    }
+    .Agent {
+      --c: #8160ed;
+    }
+    .ChatModel {
+      --c: #4384e9;
+    }
+    .Tool {
+      --c: #10aa92;
+    }
+    .clock {
+      --c: #65728d;
+    }
+    .coins {
+      --c: #e59a2c;
+    }
+    .layout {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) 7px clamp(300px, var(--panel, clamp(330px, 28vw, 900px)), 48%);
+      align-items: start;
+      margin-bottom: 0;
+    }
+    article,
+    aside {
+      overflow: hidden;
+      min-width: 0;
+    }
+    .controls {
+      min-height: 46px;
+      padding: 8px 12px;
+      flex-wrap: wrap;
+    }
+    h2 {
+      font-size: 15px;
+      font-weight: 660;
+      letter-spacing: -0.03em;
+      margin: 0;
+    }
+    .count {
+      font-size: 11px;
+      font-weight: 600;
+      border-radius: 3px;
+      padding: 3px 6px;
+      background: var(--bg);
+      color: var(--muted);
+    }
+    .search {
+      border: 1px solid var(--line);
+      border-radius: 3px;
+      color: var(--muted);
+      height: 28px;
+      padding: 0 9px;
+    }
+    .search:focus-within {
+      border-color: var(--accent);
+    }
+    input {
+      border: none;
+      background: none;
+      width: clamp(85px, 10vw, 185px);
+      outline: none;
+      color: var(--ink);
+    }
+    .filters {
+      display: flex;
+      gap: 5px;
+      flex-wrap: wrap;
+      padding: 0;
+    }
+    .filters button {
+      height: 28px;
+      border: none;
+      color: var(--muted);
+      font-size: 12px;
+      padding: 0 9px;
+      gap: 6px;
+    }
+    .filters button.active {
+      background: var(--tint);
+      color: var(--accent);
+    }
+    .dot {
+      background: var(--c);
+    }
+    .scope {
+      margin: 0 16px 10px;
+      color: var(--accent);
+      font-size: 12px;
+      overflow-wrap: anywhere;
+    }
+    .line {
+      display: grid;
+      grid-template-columns:
+        clamp(155px, var(--tree, min(40%, 460px)), calc(100% - 285px))
+        minmax(0, 1fr) 83px;
+      gap: 0;
+      padding: 0 14px 0 9px;
+      height: var(--row);
+      border-top: 1px solid color-mix(in srgb, var(--line) 63%, transparent);
+      position: relative;
+      cursor: pointer;
+      font-variant-numeric: tabular-nums;
+    }
+    .line.selected {
+      background: var(--tint);
+
+      color: var(--accent);
+    }
+    .line:focus-visible {
+      outline: 2px solid var(--accent);
+      outline-offset: -2px;
+    }
+    .axis,
+    .axis:hover {
+      height: 28px;
+      background: var(--soft);
+      font-size: 11px;
+      color: var(--muted);
+      cursor: default;
+      border-top: 1px solid var(--line);
+      padding-left: 9px;
+    }
+    .axis > span {
+      padding-left: 11px;
+    }
+    .track {
+      height: 100%;
+      position: relative;
+      display: flex;
+      align-items: center;
+      background: repeating-linear-gradient(
+        to right,
+        var(--line) 0px,
+        var(--line) 1px,
+        transparent 1px,
+        transparent 25%
+      );
+      border-right: 1px solid var(--line);
+    }
+    .axis .track {
+      background: none;
+      border: 0;
+      justify-content: space-between;
+      font-size: 10px;
+    }
+    .bar {
+      position: absolute;
+      height: 9px;
+      border-radius: 3px;
+      background: var(--c);
+      min-width: 3px;
+      opacity: 0.92;
+    }
+    .Agent .bar {
+      height: 10px;
+    }
+    .bar,
+    .runTrack i {
+      border-radius: 1px;
+    }
+    .selected .bar {
+      outline: 1px solid var(--c);
+      outline-offset: 2px;
+    }
+    .gutter {
+      font: 11px var(--mono);
+      width: 42px;
+      padding-right: 8px;
+      text-align: right;
+      color: var(--gutter);
+      flex: none;
+    }
+    .selected .gutter {
+      color: var(--accent);
+    }
+    .axis .gutter {
+      margin-left: -11px;
+      margin-right: 7px;
+    }
+    .label {
+      gap: 7px;
+      height: 100%;
+      padding-right: 9px;
+      min-width: 0;
+    }
+    .label b {
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      font: 12px var(--mono);
+      font-weight: 520;
+    }
+    .Agent .label b {
+      font-weight: 660;
+    }
+    .label .bare {
+      width: 17px;
+      flex: none;
+    }
+    .branch {
+      flex: none;
+      align-self: stretch;
+      width: 15px;
+      position: relative;
+      border-left: 1px solid var(--line);
+    }
+    .branch:after {
+      content: "";
+      position: absolute;
+      top: 50%;
+      width: 12px;
+      border-top: 1px solid var(--line);
+    }
+    .last {
+      height: 50%;
+    }
+    .last:after {
+      top: 100%;
+    }
+    .num {
+      font-size: 10px;
+      color: var(--muted);
+    }
+    .duration {
+      text-align: right;
+      font-size: 11.5px;
+      font-weight: 530;
+    }
+    #rows {
+      overflow: auto;
+
+      scrollbar-width: thin;
+    }
+    aside {
+      position: sticky;
+      top: 10px;
+    }
+    .details {
+      padding: 19px;
+    }
+    .details h2 {
+      font-size: 16px;
+      overflow-wrap: anywhere;
+      margin-top: 4px;
+    }
+    .crumb {
+      margin: 14px 0 0;
+      line-height: 1.65;
+      overflow-wrap: anywhere;
+      font-size: 12px;
+      color: var(--muted);
+    }
+    .facts {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 15px;
+      margin: 19px 0 0;
+    }
+    .facts b {
+      font-size: 13px;
+      font-weight: 560;
+      display: block;
+      margin-top: 5px;
+      overflow-wrap: anywhere;
+    }
+    .tabs {
+      padding: 0 17px;
+      border-bottom: 1px solid var(--line);
+      gap: 17px;
+    }
+    .tabs button {
+      border: 0;
+      border-radius: 0;
+      padding: 0 2px;
+      height: 41px;
+      color: var(--muted);
+      background: none;
+    }
+    .tabs .active {
+      border-bottom: 2px solid var(--accent);
+      color: var(--accent);
+    }
+    #payload {
+      padding: 14px 17px 18px;
+
+      overflow: auto;
+      scrollbar-width: thin;
+    }
+    pre {
+      white-space: pre-wrap;
+      overflow-wrap: anywhere;
+      background: var(--soft);
+      border: 1px solid var(--line);
+      border-radius: 3px;
+      padding: 12px;
+      font:
+        12px/1.65 ui-monospace,
+        Consolas,
+        monospace;
+      margin: 5px 0 15px;
+      color: var(--muted);
+    }
+    pre:last-child {
+      margin-bottom: 0;
+    }
+    .key {
+      color: var(--code);
+    }
+    .str {
+      color: var(--good);
+    }
+    .val {
+      color: var(--accent);
+    }
+    #toast {
+      position: fixed;
+      bottom: 18px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: var(--ink);
+      color: var(--paper);
+      border-radius: 3px;
+      padding: 10px 16px;
+      z-index: 3;
+    }
+    [hidden] {
+      display: none !important;
+    }
+    .split {
+      display: grid;
+      place-items: center;
+      cursor: col-resize;
+      touch-action: none;
+      user-select: none;
+    }
+    .split::after {
+      content: "";
+      width: 4px;
+      height: 42px;
+      border-radius: 3px;
+      background: color-mix(in srgb, var(--muted) 50%, transparent);
+    }
+    .split:is(:hover, :focus-visible, .dragging)::after {
+      background: var(--accent);
+    }
+    .split.horizontal {
+      height: 16px;
+      cursor: row-resize;
+    }
+    .split.horizontal::after {
+      height: 4px;
+      width: 38px;
+    }
+    #panelGrip {
+      align-self: stretch;
+    }
+    #panelGrip::after {
+      position: sticky;
+      top: 45vh;
+    }
+    .axis > span {
+      position: relative;
+      align-self: stretch;
+      display: flex;
+      align-items: center;
+    }
+    #treeGrip {
+      position: absolute;
+      inset: 0 -8px 0 auto;
+      width: 16px;
+      z-index: 1;
+    }
+    #treeGrip::after {
+      height: 17px;
+      width: 3px;
+    }
+    #ticks span {
+      position: absolute;
+      transform: translateX(-50%);
+    }
+    #ticks span:first-child {
+      transform: none;
+      margin-left: 6px;
+    }
+    #ticks span:last-child {
+      transform: translateX(-100%);
+    }
+    #ticks span {
+      white-space: nowrap;
+    }
+    @media (max-width: 480px) {
+      #ticks span:nth-child(3) {
+        display: none;
+      }
+    }
+    #lanes {
+      position: relative;
+    }
+    #cursor {
+      pointer-events: none;
+      position: absolute;
+      z-index: 2;
+      top: -1px;
+      bottom: 0;
+      border-left: 1px dashed var(--accent);
+    }
+    #cursor output {
+      position: absolute;
+      bottom: 100%;
+      font: 11px var(--mono);
+      padding: 5px 7px;
+      color: var(--paper);
+      background: var(--accent);
+      transform: translateX(-50%);
+      white-space: nowrap;
+    }
+    #rows {
+      height: var(--rowsHeight, auto);
+      max-height: var(--rowsHeight, max(380px, calc(100vh - 183px)));
+    }
+    #payload {
+      height: var(--payloadHeight, auto);
+      max-height: var(--payloadHeight, max(320px, calc(100vh - 326px)));
+    }
+    @media (max-width: 1080px) {
+      .layout {
+        grid-template-columns: 1fr;
+        gap: 16px;
+      }
+      #panelGrip {
+        display: none;
+      }
+      aside {
+        position: static;
+      }
+      .cell {
+        gap: 7px;
+      }
+      #payload {
+        max-height: none;
+      }
+    }
+    @media (max-width: 720px) {
+      #treeGrip {
+        display: none;
+      }
+      #ticks {
+        padding-left: 0;
+      }
+      .desktop,
+      .axis .track span:nth-child(even) {
+        display: none;
+      }
+      .cell b {
+        font-size: 17px;
+      }
+      .line {
+        grid-template-columns: 56% 1fr 58px;
+        padding: 0 6px;
+      }
+      .label {
+        gap: 3px;
+      }
+      .label b {
+        font-size: 11px;
+      }
+      .branch {
+        width: 7px;
+      }
+      .axis .track,
+      .duration {
+        font-size: 9px;
+      }
+      .label .ico {
+        width: 19px;
+        height: 19px;
+      }
+      .ico svg {
+        width: 13px;
+        height: 13px;
+      }
+      .filters {
+        gap: 1px;
+      }
+      .filters button {
+        font-size: 11px;
+        padding: 0 5px;
+      }
+      .controls {
+        padding: 10px;
+      }
+      .search {
+        order: 5;
+        width: 100%;
+      }
+      input {
+        width: 100%;
+      }
+      header {
+        gap: 6px;
+      }
+      strong {
+        font-size: 14px;
+      }
+      main {
+        padding: 0 10px;
+      }
+    }
+    .loadWrap {
+      margin: 24px 6px 18px 44px;
+      font: 11px var(--mono);
+      color: var(--muted);
+    }
+    #loadPlot {
+      position: relative;
+      height: clamp(150px, 28vh, 360px);
+      border-bottom: 1px solid var(--line);
+      cursor: crosshair;
+    }
+    #loadPlot svg {
+      position: absolute;
+      width: 100%;
+      height: 100%;
+      overflow: visible;
+    }
+    .loadTick {
+      position: absolute;
+      width: 100%;
+      border-top: 1px solid var(--line);
+    }
+    .loadTick span {
+      position: absolute;
+      right: calc(100% + 8px);
+      transform: translateY(-50%);
+    }
+    #loadCursor {
+      position: absolute;
+      height: 100%;
+      border-left: 1px dashed var(--ink);
+    }
+    .loadAxis {
+      display: flex;
+      justify-content: space-between;
+      margin: 7px 0;
+    }
+    #loadSlider {
+      margin: 0;
+      width: 100%;
+      accent-color: var(--accent);
+    }
+    #views {
+      display: flex;
+      gap: 20px;
+      flex-wrap: wrap;
+    }
+    #views button {
+      font-size: 12px;
+      color: var(--muted);
+      border: 0;
+      border-radius: 0;
+      background: none;
+      height: 39px;
+      padding: 0 1px;
+    }
+    #views button:is(:hover, .active) {
+      color: var(--ink);
+    }
+    #views button.active {
+      box-shadow: inset 0 -2px var(--accent);
+    }
+    .alert {
+      color: var(--bad);
+      font-weight: 650;
+      font-size: 12px;
+    }
+    #views .alert {
+      font: 600 11px var(--mono);
+      color: var(--bad);
+    }
+    .surface {
+      background: var(--paper);
+      overflow: hidden;
+      min-width: 0;
+    }
+    .pad {
+      padding: 16px;
+    }
+    .topline {
+      display: flex;
+      gap: 12px;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 15px;
+    }
+    .note {
+      color: var(--muted);
+      font-size: 12px;
+      line-height: 1.65;
+      overflow-wrap: anywhere;
+    }
+    #analysis h2 {
+      font-size: 17px;
+    }
+    #analysis h3 {
+      font-size: 14px;
+      margin: 0 0 12px;
+    }
+    .scroll {
+      overflow: auto;
+    }
+    table {
+      border-collapse: collapse;
+      width: 100%;
+      white-space: nowrap;
+      text-align: right;
+      font-variant-numeric: tabular-nums;
+    }
+    td,
+    th {
+      padding: 13px 17px;
+      border-bottom: 1px solid var(--line);
+    }
+    th {
+      font-size: 12px;
+      font-weight: 550;
+      color: var(--muted);
+      background: var(--soft);
+    }
+    th:first-child,
+    td:first-child {
+      text-align: left;
+    }
+    tr:last-child td {
+      border: 0;
+    }
+    tbody tr:hover {
+      background: var(--soft);
+    }
+    .link {
+      padding: 0;
+      background: none;
+      border: 0;
+      color: var(--accent);
+      height: auto;
+      text-align: left;
+      display: inline-flex;
+    }
+    .contextGrid {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) clamp(295px, 25vw, 440px);
+      gap: 16px;
+      align-items: start;
+    }
+    #analysis select {
+      font: inherit;
+      background: var(--soft);
+      border: 1px solid var(--line);
+      color: var(--ink);
+      padding: 8px;
+      border-radius: 3px;
+      max-width: 100%;
+    }
+    .chart {
+      display: block;
+      width: 100%;
+      height: 290px;
+      overflow: visible;
+      stroke: none;
+      fill: var(--muted);
+      font:
+        11px Inter,
+        sans-serif;
+    }
+    .chart .point {
+      cursor: pointer;
+      outline: none;
+    }
+    .point:hover circle,
+    .point:focus circle {
+      stroke: var(--ink);
+      stroke-width: 3px;
+    }
+    .metricRow {
+      display: flex;
+      gap: 16px 40px;
+      flex-wrap: wrap;
+      margin: 20px 0;
+    }
+    .metricRow b {
+      display: block;
+      font-size: 21px;
+      margin-top: 4px;
+      font-variant-numeric: tabular-nums;
+    }
+    #chosen {
+      border-top: 1px solid var(--line);
+      margin-top: 10px;
+      padding-top: 16px;
+    }
+    #chosen .topline {
+      margin: 0;
+    }
+    #analysis .callCard {
+      display: block;
+      white-space: normal;
+      text-align: left;
+      width: 100%;
+      height: auto;
+      padding: 12px;
+      margin: 10px 0;
+      overflow-wrap: anywhere;
+    }
+    .callCard .note {
+      display: block;
+      margin-top: 5px;
+    }
+    .callCard.active {
+      background: var(--tint);
+      border-color: var(--accent);
+    }
+    #analysis details {
+      padding-top: 16px;
+      border-top: 1px solid var(--line);
+      margin-top: 18px;
+    }
+    summary {
+      cursor: pointer;
+      color: var(--accent);
+      font-weight: 550;
+    }
+    #plot {
+      min-width: 0;
+    }
+    #graph {
+      overflow: auto;
+      max-height: 70vh;
+      padding: 32px;
+      border-top: 1px solid var(--line);
+    }
+    .treeNode,
+    .graphNode {
+      display: flex;
+      align-items: center;
+    }
+    .treeNode {
+      position: relative;
+      padding: 8px 0;
+      width: max-content;
+    }
+    .children {
+      padding-left: 52px;
+      position: relative;
+    }
+    .children:before,
+    .children > .treeNode:before,
+    .children > .treeNode:after {
+      content: "";
+      position: absolute;
+      border-color: var(--muted);
+      opacity: 0.7;
+    }
+    .children:before {
+      top: 50%;
+      left: 0;
+      width: 26px;
+      border-top: 1px solid var(--muted);
+    }
+    .children > .treeNode:before {
+      top: 50%;
+      left: -26px;
+      width: 26px;
+      border-top: 1px solid var(--muted);
+    }
+    .children > .treeNode:after {
+      border-left: 1px solid var(--muted);
+      left: -26px;
+      top: 0;
+      bottom: 0;
+    }
+    .children > .treeNode:first-child:after {
+      top: 50%;
+    }
+    .children > .treeNode:last-child:after {
+      bottom: 50%;
+    }
+    .graphNode {
+      width: 225px;
+      border: 1px solid var(--line);
+      background: var(--paper);
+      border-radius: 3px;
+
+      padding: 10px;
+      gap: 9px;
+    }
+    .graphNode:hover {
+      border-color: var(--c);
+    }
+    .graphNode button.link {
+      display: block;
+      min-width: 0;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      color: var(--ink);
+      padding: 4px 0;
+      flex: 1;
+    }
+    .graphNode small {
+      display: block;
+      margin-top: 6px;
+      font-size: 11px;
+    }
+    .groupList {
+      padding: 6px;
+      max-height: 190px;
+      overflow: auto;
+      border: 1px solid var(--line);
+      border-radius: 3px;
+      background: var(--paper);
+      width: 225px;
+    }
+    .groupList button {
+      display: flex;
+      justify-content: space-between;
+      width: 100%;
+      padding: 6px;
+    }
+    @media (max-width: 900px) {
+      .contextGrid {
+        grid-template-columns: 1fr;
+      }
+      .pad {
+        padding: 14px;
+      }
+      #views {
+        gap: 2px;
+      }
+      #views button {
+        padding: 0 7px;
+        font-size: 12px;
+      }
+    }
+
+    #chosen {
+      scroll-margin-top: 18px;
+    }
+    .exchange {
+      margin-top: 12px;
+      min-width: 0;
+      overflow-wrap: anywhere;
+    }
+    .exchange h3 {
+      margin: 20px 0 8px !important;
+    }
+    .exchangeGrid {
+      display: grid;
+      grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+      gap: 14px;
+    }
+    .exchangeGrid > div:only-child {
+      grid-column: 1/-1;
+    }
+    .exchange pre {
+      max-height: 246px;
+      overflow: auto;
+      scrollbar-width: thin;
+      color: var(--ink);
+      margin: 6px 0;
+    }
+    .exchange .source,
+    .exchangeTitle {
+      display: flex;
+      gap: 10px;
+      align-items: center;
+      flex-wrap: wrap;
+    }
+    .exchangeTitle {
+      margin: 14px 0 9px;
+    }
+    .exchange .source {
+      padding: 13px;
+      background: var(--tint);
+      border-radius: 3px;
+    }
+    .exchange .source button {
+      margin-left: auto;
+    }
+    #analysis .exchange .raw {
+      border: 0;
+      margin: 9px 0;
+      padding: 0;
+      font-size: 12px;
+    }
+    .spikeLink {
+      background: transparent;
+      border: 0;
+      height: auto;
+      padding: 2px;
+    }
+    @media (max-width: 1050px) {
+      .exchangeGrid {
+        grid-template-columns: 1fr;
+      }
+    }
+    #runSelect {
+      background: var(--soft);
+      color: var(--ink);
+      border: 1px solid var(--line);
+      border-radius: 3px;
+      padding: 8px;
+      font: inherit;
+      max-width: min(350px, 32vw);
+    }
+
+    .runTop {
+      margin: 0;
+      gap: 20px;
+    }
+    .runLegend {
+      margin-left: auto;
+      color: var(--muted);
+      font-size: 12px;
+    }
+    .runLegend i {
+      margin-left: 8px;
+    }
+    .runTop input {
+      width: 160px;
+    }
+    .lanes {
+      min-width: 950px;
+      font-variant-numeric: tabular-nums;
+    }
+    .lane {
+      display: grid;
+      grid-template-columns: minmax(190px, 20%) 1fr 78px 72px 128px 16px;
+      gap: 13px;
+      align-items: center;
+      padding: 0 20px;
+      width: 100%;
+      height: 76px;
+      text-align: left;
+      border: 0;
+      border-top: 1px solid var(--line);
+      border-radius: 0;
+    }
+    .lane > span,
+    .runLabel span,
+    .lane small {
+      min-width: 0;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .lane small {
+      display: block;
+      margin-top: 5px;
+      font-size: 11px;
+    }
+    .lane > span:nth-child(3),
+    .lane > span:nth-child(4) {
+      text-align: right;
+    }
+    .lane > span:nth-child(5) {
+      text-align: center;
+    }
+    .runLabel,
+    .scale {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+    .runLabel b {
+      color: var(--accent);
+      background: var(--tint);
+      border-radius: 3px;
+      font-size: 12px;
+      padding: 8px;
+    }
+    .scale {
+      justify-content: space-between;
+    }
+    .headings {
+      height: 39px;
+      background: var(--soft);
+      color: var(--muted);
+      font-size: 11px;
+    }
+    .runTrack {
+      height: 100%;
+      position: relative;
+      background: repeating-linear-gradient(to right, var(--line) 0 1px, transparent 1px 25%);
+      border-right: 1px solid var(--line);
+    }
+    .runTrack i {
+      position: absolute;
+      min-width: 2px;
+      background: var(--c);
+      top: 21px;
+      height: 10px;
+      border-radius: 3px;
+    }
+    .runTrack .ChatModel {
+      top: 35px;
+      height: 8px;
+    }
+    .runTrack .Tool {
+      top: 47px;
+      height: 8px;
+    }
+    .runState {
+      font-size: 12px;
+      color: var(--good);
+    }
+    .runState:before {
+      content: "";
+      display: inline-block;
+      border-radius: 50%;
+      width: 6px;
+      height: 6px;
+      background: currentColor;
+      margin-right: 6px;
+      vertical-align: 2px;
+    }
+    @media (max-width: 720px) {
+      header:has(#runSelect:not([hidden])) {
+        height: auto;
+        flex-wrap: wrap;
+        padding-block: 10px;
+      }
+      #runSelect {
+        order: 5;
+        max-width: 100%;
+        width: 100%;
+      }
+      .runLegend {
+        margin-left: 0;
+      }
+    }
+    .growthCards {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(min(350px, 100%), 1fr));
+      gap: 14px;
+      margin-bottom: 16px;
+    }
+    .growthCard {
+      min-width: 0;
+      overflow-wrap: anywhere;
+    }
+    .growthCard.active {
+      border-color: var(--accent);
+    }
+    .growthCard .chart {
+      height: 188px;
+    }
+    .growthCard .topline {
+      gap: 6px;
+      margin-bottom: 5px;
+    }
+    .growthCard .metricRow {
+      gap: 18px;
+      margin: 12px 0;
+    }
+    .growthCard .metricRow b {
+      font-size: 16px;
+    }
+    .growthCard .chartBox {
+      min-height: 188px;
+    }
+    .growthCard .link {
+      white-space: normal;
+      overflow-wrap: anywhere;
+    }
+    #analysis .growthCard h3 {
+      margin: 0;
+    }
+    .flowHead,
+    .flowControls,
+    .flowNav,
+    .flowDetailHead {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 12px;
+    }
+    .flowHead {
+      justify-content: space-between;
+      margin-bottom: 10px;
+    }
+    .flowModes {
+      display: flex;
+      background: var(--soft);
+      border: 1px solid var(--line);
+      border-radius: 3px;
+      padding: 3px;
+    }
+    .flowModes button {
+      background: transparent;
+      border: 0;
+      color: var(--muted);
+      height: 30px;
+    }
+    .flowModes button[aria-pressed="true"] {
+      background: var(--tint);
+      color: var(--accent);
+    }
+    .flowControls {
+      padding: 0 20px 15px;
+    }
+    .flowControls select {
+      min-width: 0;
+      max-width: min(360px, 100%) !important;
+    }
+    .flowControls output,
+    .flowNav output {
+      font-variant-numeric: tabular-nums;
+      color: var(--muted);
+      font-size: 12px;
+      min-width: 42px;
+    }
+    .flowControls input[type="range"],
+    .flowNav input[type="range"] {
+      accent-color: var(--accent);
+      height: 24px;
+      width: 120px;
+      min-width: 60px;
+      cursor: pointer;
+      margin: 0;
+    }
+    .flowNav {
+      border-block: 1px solid var(--line);
+      padding: 10px 18px;
+    }
+    .flowNav input[type="range"] {
+      flex: 1;
+    }
+    .flowNav .square {
+      width: 28px;
+      height: 28px;
+      font-size: 15px;
+    }
+    .flowNav output {
+      text-align: right;
+      min-width: 84px;
+    }
+    #flowViewport {
+      overflow: auto;
+      max-height: 55vh;
+      border-top: 1px solid var(--line);
+      scrollbar-width: thin;
+    }
+    #flowSize {
+      position: relative;
+      overflow: hidden;
+    }
+    #flowStage {
+      position: absolute;
+      left: 0;
+      top: 0;
+      transform-origin: 0 0;
+    }
+    #flowStage svg.wires {
+      position: absolute;
+      inset: 0;
+      stroke: var(--muted);
+      opacity: 0.75;
+      stroke-width: 1.7;
+      fill: none;
+      pointer-events: none;
+    }
+    .flowCard {
+      display: block;
+      position: absolute;
+      width: 216px;
+      height: 116px;
+      text-align: left;
+      padding: 12px 14px;
+      overflow: hidden;
+      border: 1px solid var(--line);
+      border-radius: 3px;
+    }
+    .flowCard:is(:hover, :focus-visible, [aria-pressed="true"]) {
+      border-color: var(--c);
+      background: color-mix(in srgb, var(--c) 8%, var(--paper));
+      color: var(--ink);
+    }
+    .flowCard[aria-pressed="true"] {
+    }
+    .flowCard b,
+    .flowCard small,
+    .flowCard .arg {
+      display: block;
+      overflow: hidden;
+      white-space: nowrap;
+      text-overflow: ellipsis;
+    }
+    .flowCard b {
+      font-size: 14px;
+    }
+    .flowCard .arg {
+      font:
+        12px/1.45 ui-monospace,
+        monospace;
+      white-space: normal;
+      overflow-wrap: anywhere;
+      display: -webkit-box;
+      -webkit-line-clamp: 2;
+      -webkit-box-orient: vertical;
+      height: 28px;
+      margin-top: 9px;
+      color: var(--c);
+    }
+    .flowCard small {
+      margin-top: 6px;
+      font-size: 11px;
+    }
+    .flowCard .flex {
+      gap: 7px;
+    }
+    .flowCard .id {
+      margin-left: auto;
+      color: var(--muted);
+      font-size: 11px;
+    }
+    .flowCard .id.alert {
+      color: var(--bad);
+    }
+    .flowDetails {
+      padding: 18px 20px;
+      overflow-wrap: anywhere;
+    }
+    .flowDetailHead {
+      margin-bottom: 15px;
+    }
+    .flowPayload {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 14px;
+    }
+    .flowPayload pre {
+      max-height: 220px;
+      overflow: auto;
+      margin: 6px 0 0;
+    }
+    .flowDetailHead .link {
+      margin-left: auto;
+    }
+    .flowDetailHead small {
+      overflow-wrap: anywhere;
+    }
+    @media (max-width: 720px) {
+      .flowPayload {
+        grid-template-columns: 1fr;
+      }
+      .flowNav {
+        gap: 6px;
+        padding: 9px;
+      }
+      .flowControls {
+        gap: 7px;
+        padding: 0 12px 12px;
+      }
+      .flowControls .spacer {
+        display: none;
+      }
+      .flowControls select {
+        width: 100%;
+      }
+      .flowControls input[type="range"] {
+        flex: 1;
+      }
+      .flowNav output {
+        min-width: 58px;
+      }
+      .flowDetails {
+        padding: 12px;
+      }
+    }
+    #runRows {
+      max-height: 64vh;
+      overflow: auto;
+      scrollbar-width: thin;
+    }
+    .groupList button.link {
+      display: flex;
+      height: 30px;
+    }
+    #rows,
+    #runRows,
+    .groupList {
+      overflow-anchor: none;
+    }
+    .growthCard {
+      content-visibility: auto;
+      contain-intrinsic-size: auto 340px;
+    }
+    button,
+    select,
+    input {
+      font-size: 12px;
+    }
+    #runSelect,
+    #analysis select {
+      padding: 5px 8px;
+    }
+    #panelGrip {
+      background: var(--bg);
+      border-inline: 1px solid var(--line);
+    }
+    .split:after {
+      border-radius: 1px;
+      width: 2px;
+    }
+    .split.horizontal {
+      height: 12px;
+      background: var(--bg);
+      border-top: 1px solid var(--line);
+    }
+    .split.horizontal:after {
+      height: 2px;
+    }
+    .layout {
+      align-items: stretch;
+    }
+    article,
+    aside {
+      align-self: start;
+    }
+    .line.selected {
+      box-shadow: inset 2px 0 var(--accent);
+      color: var(--ink);
+    }
+    .line[role="button"]:hover {
+      background: color-mix(in srgb, var(--accent) 7%, var(--paper));
+    }
+    .label .ico {
+      width: 15px;
+      height: 15px;
+    }
+    .duration,
+    .axis .track,
+    .num,
+    .count,
+    pre,
+    .details h2,
+    .facts b,
+    .metricRow b,
+    .graphNode,
+    .flowCard,
+    .flowCard .arg,
+    .lane:not(.headings),
+    td,
+    .chart,
+    .flowDetailHead b,
+    #zoomReadout,
+    #flowPosition {
+      font-family: var(--mono);
+      letter-spacing: 0;
+    }
+    .agent .label b,
+    .Agent .label b {
+      font-weight: 600;
+    }
+    .axis .track {
+      font-size: 10px;
+    }
+    .axis .track:after {
+      position: absolute;
+      content: "";
+      inset: auto 0 0 0;
+      height: 4px;
+      background: repeating-linear-gradient(90deg, var(--gutter) 0 1px, transparent 1px 5%);
+      opacity: 0.65;
+    }
+    .line .track .bar {
+      border-radius: 1px;
+    }
+    .filters button {
+      padding: 0 8px;
+    }
+    .filters .dot,
+    .runLegend .dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 1px;
+    }
+    .count {
+      font-size: 11px;
+      background: none;
+      font-weight: 400;
+      padding: 0;
+    }
+    .details {
+      padding: 15px;
+    }
+    .details h2 {
+      font-size: 14px;
+    }
+    .details .ico {
+      width: 22px;
+    }
+    .details .ico svg {
+      width: 19px;
+      height: 19px;
+    }
+    .crumb {
+      margin-top: 9px;
+    }
+    .facts {
+      gap: 6px 14px;
+      margin: 13px 0 0;
+      padding-top: 10px;
+      border-top: 1px solid var(--line);
+    }
+    .facts > div {
+      display: flex;
+      gap: 4px;
+      flex-wrap: wrap;
+      align-items: baseline;
+      justify-content: space-between;
+    }
+    .facts b {
+      margin: 0;
+      font-size: 12px;
+      font-weight: 450;
+    }
+    .facts small {
+      font-size: 11px;
+    }
+    .tabs {
+      background: var(--bg);
+      border-top: 1px solid var(--line);
+    }
+    .tabs button {
+      height: 34px;
+    }
+    #payload {
+      padding: 10px 15px;
+    }
+    #payload > .flex b {
+      color: var(--muted);
+      font-size: 12px;
+      font-weight: 500;
+    }
+    pre {
+      border: 0;
+      border-left: 2px solid var(--line);
+      background: var(--bg);
+      border-radius: 0;
+      line-height: 1.6;
+      font-size: 12px;
+      color: var(--ink);
+    }
+    #graph,
+    #flowViewport {
+      background: var(--bg);
+    }
+    .flowCard,
+    .graphNode {
+      border-left: 3px solid var(--c);
+      border-radius: 3px;
+    }
+    .flowCard b {
+      font-size: 12px;
+    }
+    .flowCard .arg {
+      font-size: 11px;
+    }
+    .flowCard:is(:hover, :focus-visible, [aria-pressed="true"]) {
+      box-shadow: none;
+    }
+    .flowModes {
+      padding: 0;
+      gap: 0;
+      border-radius: 3px;
+      overflow: hidden;
+    }
+    .flowModes button {
+      border-radius: 0;
+      height: 27px;
+    }
+    .flowModes button + button {
+      border-left: 1px solid var(--line);
+    }
+    #analysis h2 {
+      font-size: 14px;
+    }
+    #analysis h3 {
+      font-weight: 550;
+      font-size: 13px;
+    }
+    #analysis .note {
+      font-size: 11.5px;
+    }
+    #analysis .growthCards,
+    .contextGrid {
+      gap: 1px;
+      background: var(--line);
+      border-bottom: 1px solid var(--line);
+    }
+    .growthCards {
+      margin-bottom: 0;
+    }
+    .growthCard.active {
+      box-shadow: inset 0 2px var(--accent);
+    }
+    .growthCard h3 {
+      font-family: var(--mono);
+    }
+    .metricRow b {
+      font-weight: 500;
+      font-size: 16px;
+    }
+    .runLabel b {
+      font-weight: 500;
+      background: none;
+      padding: 0 5px 0 0;
+    }
+    .runLabel small {
+      font: 11px var(--mono);
+    }
+    .lane:not(.headings) {
+      font-size: 12px;
+    }
+    .runState {
+      font-family: Inter, Arial, sans-serif;
+    }
+    .runTrack i {
+      border-radius: 1px;
+    }
+    td,
+    th {
+      padding: 10px 16px;
+    }
+    td {
+      font-size: 12px;
+    }
+    @media (max-width: 1100px) {
+      #date {
+        display: none;
+      }
+      #rail {
+        gap: 0 12px;
+      }
+      #views {
+        gap: 12px;
+      }
+      .stats {
+        gap: 9px;
+      }
+    }
+    @media (max-width: 900px) {
+      #rail {
+        padding: 0 10px;
+      }
+      .stats {
+        width: 100%;
+        gap: 12px;
+        flex-wrap: wrap;
+        margin: 4px 0;
+      }
+      #status {
+        display: none;
+      }
+    }
+    @media (max-width: 720px) {
+      .gutter,
+      .axis .gutter {
+        display: none;
+      }
+      .stats {
+        display: flex;
+        padding: 0;
+        gap: 4px 11px;
+      }
+      .stats .cell {
+        flex: none;
+        padding: 0;
+        gap: 4px;
+      }
+      .cell small,
+      .cell b {
+        font-size: 10px;
+      }
+      main {
+        padding: 0;
+      }
+      header {
+        padding: 0 9px;
+        gap: 6px;
+      }
+      header strong {
+        font-size: 12px;
+      }
+      h1 {
+        font-size: 12px;
+        max-width: 34vw;
+      }
+      #export {
+        padding: 0;
+        width: 29px;
+        font-size: 0;
+        gap: 0;
+      }
+      #views {
+        gap: 0 12px;
+      }
+      #views button {
+        height: 31px;
+        font-size: 11px;
+      }
+      .controls {
+        gap: 4px;
+      }
+      .filters button {
+        padding: 0 4px;
+        font-size: 11px;
+      }
+      .axis .track {
+        font-size: 9px;
+      }
+      .label b {
+        font-size: 10px;
+      }
+      .line {
+        grid-template-columns: 56% 1fr 58px;
+      }
+      .facts {
+        grid-template-columns: 1fr 1fr;
+      }
+    }
+  </style>
+  <body>
+    <div id="app">
+      <nav>
+        <header>
+          <div class="logo" id="logo"></div>
+          <strong>Eino Profiler</strong><span id="mode">/</span>
+          <h1 id="title"></h1>
+          <span class="badge" id="status"></span>
+          <div class="spacer"></div>
+          <small class="flex" id="date"></small
+          ><select id="runSelect" aria-label="Select run" hidden></select
+          ><button id="theme" class="square" title="Toggle theme"></button
+          ><button id="export" title="Download JSON">JSON</button>
+        </header>
+      </nav>
+      <main>
+        <div id="rail">
+          <div id="views">
+            <button data-view="runs" hidden>Runs</button>
+            <button class="active" data-view="timeline">Timeline</button
+            ><button data-view="context">Context growth <span id="spikeCount"></span></button
+            ><button data-view="concurrency">Concurrency</button><button data-view="graph">Call graph</button><button data-view="agents">Agents</button>
+          </div>
+          <div class="stats" id="stats"></div>
+        </div>
+        <div id="analysis" hidden></div>
+        <div class="layout">
+          <article>
+            <div class="controls">
+              <div id="filters" class="filters"></div>
+              <span id="count" class="count"></span>
+              <div class="spacer"></div>
+              <label class="search flex"
+                ><input
+                  id="query"
+                  type="search"
+                  placeholder="Search calls"
+                  aria-label="Search calls" /></label
+              ><button class="square" id="fold" title="Collapse all"></button
+              ><button class="square" id="expand" title="Expand all"></button>
+            </div>
+
+            <div id="scope"></div>
+            <div class="line axis">
+              <span
+                ><span class="gutter">ID</span>Call
+                <div
+                  id="treeGrip"
+                  class="split"
+                  tabindex="0"
+                  role="separator"
+                  aria-orientation="vertical"
+                  aria-label="Resize call column"
+                  title="Drag to resize call column · Double-click to reset"
+                ></div
+              ></span>
+              <div id="ticks" class="track"></div>
+              <div style="text-align: right">Duration</div>
+            </div>
+            <div id="lanes">
+              <div id="rows"></div>
+              <div hidden id="cursor"><output></output></div>
+            </div>
+            <div
+              id="rowsGrip"
+              class="split horizontal"
+              tabindex="0"
+              role="separator"
+              aria-orientation="horizontal"
+              aria-label="Resize timeline height"
+              title="Drag to resize timeline height · Double-click to reset"
+            ></div>
+          </article>
+          <div
+            id="panelGrip"
+            class="split"
+            tabindex="0"
+            role="separator"
+            aria-orientation="vertical"
+            aria-label="Resize panels"
+            title="Drag to resize panels · Double-click to reset"
+          ></div>
+          <aside id="aside">
+            <div id="inspector"></div>
+            <div
+              id="payloadGrip"
+              class="split horizontal"
+              tabindex="0"
+              role="separator"
+              aria-orientation="horizontal"
+              aria-label="Resize details height"
+              title="Drag to resize details height · Double-click to reset"
+            ></div>
+          </aside>
+        </div>
+      </main>
+      <div id="toast" hidden></div>
+    </div>
+    <script type="application/json" id="data">
+      TRACE_DATA
+    </script>
+    <script>
+      const $ = (id) => document.getElementById(id),
+        source = JSON.parse($("data").textContent),
+        runs = source.Runs || [],
+        pristine = $("app").cloneNode(true);
+      const observers = [];
+      function observe(el, fn) {
+        const observer = new ResizeObserver(fn);
+        observer.observe(el);
+        observers.push(observer);
+      }
+      const runNumber = (i) => "R" + String(i + 1).padStart(2, "0");
+      function mount(index = -1, initial = "timeline") {
+        for (const o of observers.splice(0)) o.disconnect();
+        $("app").replaceWith(pristine.cloneNode(true));
+        const run = runs[index],
+          combined = runs.length > 0 && !run;
+        const data = run
+          ? {
+              Started: run.Started,
+              RunID: run.RunID,
+              Spans: source.Spans.slice(run.First - 1, run.First - 1 + run.Count).map((s) => ({
+                ...s,
+                ID: s.ID - run.First + 1,
+                Parent: s.Parent ? s.Parent - run.First + 1 : 0,
+                Start: s.Start - run.Offset,
+                End: s.End ? s.End - run.Offset : 0,
+              })),
+            }
+          : source;
+        const all = data.Spans,
+          runOf = new Map();
+        if (combined)
+          runs.forEach((r, i) => {
+            for (let j = r.First; j < r.First + r.Count; j++) runOf.set(j, i);
+          });
+        const prefix = (s) => (combined && runOf.has(s.ID) ? runNumber(runOf.get(s.ID)) + " · " : "");
+
+        const paths = {
+          logo: "M3 5H12M8 12H21M4 19H10",
+          Agent: "M4 4h6v6H4zM14 14h6v6h-6zM7 10v7h7",
+          Tool: "M7 6l-5 6 5 6M17 6l5 6-5 6M14 4l-4 16",
+          ChatModel: "M3 4h18v13H9l-5 4v-4H3zM7 9h10M7 13h6",
+          clock: "M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0 M12 7v5l4 2",
+          coins: "M3 6a9 3.5 0 1 0 18 0 9 3.5 0 1 0-18 0 M3 6v12c0 5 18 5 18 0V6 M3 12c0 5 18 5 18 0",
+          moon: "M21 14A9 9 0 0 1 10 3 9 9 0 1 0 21 14Z",
+          sun: "M16 12a4 4 0 1 1-8 0 4 4 0 1 1 8 0M12 1v3M12 20v3M1 12h3M20 12h3M4 4l2 2M18 18l2 2M4 20l2-2M18 6l2-2",
+          export: "M12 3v12m-5-5 5 5 5-5M4 16v5h16v-5",
+          search: "M16 10a6.5 6.5 0 1 1-13 0 6.5 6.5 0 1 1 13 0M15 15l6 6",
+          fold: "M7 3l5 5 5-5M7 21l5-5 5 5M4 12h16",
+          expand: "M7 8l5-5 5 5M7 16l5 5 5-5M4 12h16",
+          right: "M9 6l6 6-6 6",
+          down: "M6 9l6 6 6-6",
+          copy: "M9 9h12v12H9zM5 15H3V3h12v2",
+          focus: "M3 9V3h6m6 0h6v6m0 6v6h-6m-6 0H3v-6M9 9h6v6H9z",
+          back: "M10 5l-7 7 7 7M3 12h18",
+        };
+        const icon = (k) => '<svg aria-hidden="true" viewBox="0 0 24 24"><path d="' + paths[k] + '"/></svg>';
+        const esc = (s) =>
+          String(s)
+            .replaceAll("&", "&amp;")
+            .replaceAll("<", "&lt;")
+            .replaceAll(">", "&gt;")
+            .replaceAll('"', "&quot;");
+        const fmt = (n) =>
+          n >= 1000
+            ? (n / 1000).toFixed(2) + " s"
+            : n > 0 && n < 1
+              ? Math.round(n * 1000) + " µs"
+              : Math.round(n) + " ms";
+        const num = (n) => n.toLocaleString("en-US");
+        const label = { Agent: "Agent", ChatModel: "Model", Tool: "Tool" };
+        const by = (id) => all[id - 1],
+          kids = new Map(),
+          seq = new Map(),
+          closed = new Set();
+        let end = 0;
+        for (const s of all) {
+          if (!kids.has(s.Parent)) kids.set(s.Parent, []);
+          kids.get(s.Parent).push(s);
+          let k = JSON.stringify([runOf.get(s.ID), s.Parent, s.Kind, s.Name]);
+          if (!seq.has(k)) seq.set(k, []);
+          seq.get(k).push(s);
+          end = Math.max(end, s.End, s.Start);
+        }
+        const order = new Map();
+        for (const group of seq.values())
+          if (group.length > 1) group.forEach((s, i) => order.set(s.ID, i + 1));
+        const delegate = (s) =>
+          s.Kind === "Tool" && kids.get(s.ID)?.some((c) => c.Kind === "Agent" && c.Name === s.Name);
+        const name = (s) =>
+          s.Parent === 0 && combined
+            ? prefix(s) + s.Name
+            : delegate(s)
+              ? "Call " + s.Name
+              : s.Kind === "ChatModel" && s.Name === "ChatModel"
+                ? s.Type || s.Name
+                : s.Name;
+        function analyze(spans) {
+          // Older fragments only store cache reads in response metadata.
+          const cachedOf = (s) => {
+            const n = s.Cached ?? s.Output?.response_meta?.usage?.prompt_token_details?.cached_tokens;
+            return Number.isFinite(n) ? n : 0;
+          };
+          const agents = [],
+            owners = new Map(),
+            spikes = new Map(),
+            points = new Map();
+          const group = (agent) => ({
+            agent,
+            models: [],
+            tools: [],
+            errors: 0,
+            input: 0,
+            output: 0,
+            cached: 0,
+            total: 0,
+            peak: 0,
+            alerts: [],
+            measured: 0,
+            checked: 0,
+          });
+          const unowned = new Map();
+          for (const s of spans) {
+            let owner = owners.get(s.Parent);
+            if (!owner && s.Kind !== "Agent") {
+              const id = typeof runOf === "undefined" ? 0 : (runOf.get(s.ID) ?? 0);
+              if (!unowned.has(id)) unowned.set(id, group({ ID: 0, Name: "Outside agents", key: -id - 1 }));
+              owner = unowned.get(id);
+            }
+            if (s.Kind === "Agent") {
+              owner = group(s);
+              agents.push(owner);
+            }
+            owners.set(s.ID, owner);
+            if (s.Error) owner.errors++;
+            if (s.Kind === "Tool") owner.tools.push(s);
+            if (s.Kind === "ChatModel") {
+              owner.models.push(s);
+              owner.input += s.Prompt;
+              owner.output += s.Completion;
+              owner.cached += cachedOf(s);
+              owner.total += s.Tokens;
+              if (s.Prompt > 0) owner.measured++;
+              owner.peak = Math.max(owner.peak, s.Prompt);
+            }
+          }
+          agents.push(...unowned.values());
+          function median(xs) {
+            const sorted = xs.slice().sort((a, b) => a - b);
+            const mid = Math.floor(xs.length / 2);
+            return sorted.length % 2 ? sorted[mid] : (sorted[mid - 1] + sorted[mid]) / 2;
+          }
+          for (const g of agents) {
+            let previous = null,
+              history = [],
+              busyUntil = 0;
+            for (const [i, s] of g.models.entries()) {
+              const point = { s, index: i + 1, delta: null, reason: "First measurement" };
+              points.set(s.ID, point);
+              const overlap = s.Start < busyUntil || g.models[i + 1]?.Start < s.End;
+              busyUntil = Math.max(busyUntil, s.End);
+              if (!s.Prompt || s.Error || !s.End || overlap) {
+                point.reason = !s.Prompt
+                  ? "No input usage"
+                  : overlap
+                    ? "Overlapping calls"
+                    : "Failed or incomplete call";
+                history = [];
+                previous = null;
+                continue;
+              }
+              if (
+                previous &&
+                (previous.Name !== s.Name || previous.Type !== s.Type || previous.Prompt > s.Prompt)
+              ) {
+                point.reason = previous.Prompt > s.Prompt ? "Context decreased" : "Model changed";
+                history = [];
+                previous = null;
+              }
+              if (previous) {
+                point.delta = s.Prompt - previous.Prompt;
+                point.reason = "Building baseline";
+                if (history.length >= 5) {
+                  const typical = median(history);
+                  const mad = median(history.map((v) => Math.abs(v - typical)));
+                  const threshold = Math.ceil(
+                    Math.max(2048, previous.Prompt * 0.25, 4 * typical, typical + 6 * 1.4826 * mad),
+                  );
+                  Object.assign(point, { typical, threshold, reason: "Within range" });
+                  g.checked++;
+                  if (point.delta >= threshold) {
+                    point.reason = "Possible spike";
+                    spikes.set(s.ID, point);
+                    g.alerts.push(point);
+                  }
+                }
+                history.push(point.delta);
+                if (history.length > 12) history.shift();
+              }
+              previous = s;
+            }
+          }
+          return { agents, spikes, points, cachedOf };
+        }
+        const { agents, spikes, points, cachedOf } = analyze(all);
+
+        const err = all.filter((s) => s.Error).length;
+        const has = (k) => all.filter((s) => s.Kind === k).length;
+        const totals = { input: 0, output: 0, cached: 0, total: 0, measured: 0 };
+        for (const g of agents)
+          for (const key of Object.keys(totals)) totals[key] += g[key];
+        const calls = has("ChatModel");
+        const tokenValue = (key) => totals.total || totals.measured
+          ? num(totals[key]) + (totals.measured < calls ? " *" : "")
+          : "—";
+        let selected =
+            all.find((s) => s.Error) || all.find((s) => s.Kind === "Tool" && !kids.has(s.ID)) || all[0],
+          filter = "",
+          focusID = 0,
+          tab = 0;
+        if (runs.length) {
+          const picker = $("runSelect");
+          picker.hidden = false;
+          picker.innerHTML =
+            '<option value="-1">All runs (' +
+            runs.length +
+            ")</option>" +
+            runs
+              .map(
+                (r, i) =>
+                  '<option value="' +
+                  i +
+                  '">' +
+                  runNumber(i) +
+                  " · " +
+                  esc(r.Name || source.Spans[r.First - 1].Name) +
+                  "</option>",
+              )
+              .join("");
+          picker.value = index;
+          picker.onchange = () => mount(+picker.value, activeView === "runs" ? "timeline" : activeView);
+          document.querySelector('[data-view="runs"]').hidden = false;
+        }
+        $("title").textContent = combined
+          ? source.Session
+          : run
+            ? runNumber(index) + " · " + (run.Name || name(all[0]))
+            : name(all[0]);
+        document.title = $("title").textContent + " · Eino Profiler";
+        $("date").innerHTML =
+          icon("clock") +
+          new Date(data.Started).toLocaleString("en-US", {
+            dateStyle: "long",
+            timeStyle: "medium",
+          });
+        $("status").textContent = err
+          ? "Errors: " + err
+          : all.some((s) => !s.End)
+            ? "Incomplete"
+            : "No errors recorded";
+        $("status").title = "Based on recorded events only. Process exit status is unknown.";
+        if (err || all.some((s) => !s.End)) $("status").classList.add("fail");
+        for (const k of ["logo", "fold", "expand", "export"]) $(k).insertAdjacentHTML("afterbegin", icon(k));
+        $("query").insertAdjacentHTML("beforebegin", icon("search"));
+        $("theme").innerHTML = icon(document.documentElement.classList.contains("dark") ? "sun" : "moon");
+        $("theme").onclick = () => {
+          $("theme").innerHTML = icon(document.documentElement.classList.toggle("dark") ? "sun" : "moon");
+        };
+        $("export").onclick = () => {
+          const a = document.createElement("a");
+          a.download = "eino-trace.json";
+          a.href = URL.createObjectURL(
+            new Blob([JSON.stringify(data, null, 2)], {
+              type: "application/json",
+            }),
+          );
+          a.click();
+          setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+        };
+        const badge = (k) => '<div class="ico ' + k + '">' + icon(k) + "</div>";
+        $("stats").innerHTML = [
+          ["Duration", fmt(end)],
+          ...(combined ? [["Runs", runs.length]] : []),
+          ["Agents", has("Agent")],
+          ["LLM", calls],
+          ["Tools", has("Tool")],
+          ["Input", tokenValue("input")],
+          ["Cached", tokenValue("cached")],
+          ["Output", tokenValue("output")],
+          ["Total tokens", tokenValue("total")],
+        ]
+          .map(([k, v]) => '<div class="cell"><small>' + k + "</small><b>" + v + "</b></div>")
+          .join("");
+        $("stats").title = "Cached reads are included in input. Zero may mean cache usage was not reported. * Partial usage.";
+        // A fixed-size spacer keeps native scrolling and a stable scrollbar. Only
+        // chunks near the viewport have DOM nodes, including during direct jumps.
+        function windowRows(el, items, height, format, empty, threshold = 160) {
+          el.onscroll = null;
+          if (items.length <= threshold) {
+            el.innerHTML = items.map(format).join("") || empty;
+            return () => {};
+          }
+          const spacer = document.createElement("div");
+          spacer.style.cssText = "position:relative;height:" + items.length * height + "px";
+          el.replaceChildren(spacer);
+          const chunk = 12;
+          let from = -1,
+            to = -1;
+          function paint() {
+            if (!el.isConnected || !el.clientHeight) return;
+            const lo = Math.max(0, Math.floor(el.scrollTop / (height * chunk)) - 1);
+            const hi = Math.min(
+              Math.ceil(items.length / chunk),
+              Math.ceil((el.scrollTop + el.clientHeight) / (height * chunk)) + 1,
+            );
+            if (from === lo && to === hi) return;
+            from = lo;
+            to = hi;
+            for (const group of [...spacer.children])
+              if (+group.dataset.chunk < lo || +group.dataset.chunk >= hi) group.remove();
+            for (let k = lo; k < hi; k++) {
+              if (spacer.querySelector('[data-chunk="' + k + '"]')) continue;
+              const first = k * chunk,
+                group = document.createElement("div");
+              group.dataset.chunk = k;
+              group.style.cssText = "position:absolute;inset-inline:0;top:" + first * height + "px";
+              group.innerHTML = items
+                .slice(first, first + chunk)
+                .map(format)
+                .join("");
+              const next = [...spacer.children].find((g) => +g.dataset.chunk > k);
+              spacer.insertBefore(group, next || null);
+            }
+          }
+          el.onscroll = paint;
+          paint();
+          return paint;
+        }
+        const rowHeight = parseInt(getComputedStyle(document.documentElement).getPropertyValue("--row"));
+        let paintTimeline = () => {},
+          visibleRows = [];
+        observe($("rows"), () => paintTimeline());
+        function reveal(id) {
+          const i = visibleRows.findIndex(([s]) => s.ID === id);
+          if (i < 0) return;
+          const el = $("rows");
+          el.scrollTop = (i + 0.5) * rowHeight - el.clientHeight / 2;
+          paintTimeline();
+          return el.querySelector('[data-id="' + id + '"]');
+        }
+        function scope(id) {
+          focusID = id;
+          filter = "";
+          $("query").value = "";
+          closed.clear();
+          selected = by(id) || all[0];
+          tab = 0;
+          render();
+          details();
+          $("rows").scrollTop = 0;
+        }
+        function render() {
+          $("filters").innerHTML = Object.entries({
+            "": "All",
+            Agent: "Agents",
+            ChatModel: "LLM",
+            Tool: "Tools",
+            ...(err ? { error: "Errors" } : {}),
+          })
+            .map(
+              ([k, t]) =>
+                '<button data-k="' +
+                k +
+                '" class="' +
+                (filter === k ? "active" : "") +
+                '">' +
+                (label[k] ? '<i class="dot ' + k + '"></i>' : "") +
+                t +
+                "</button>",
+            )
+            .join("");
+          $("scope").innerHTML = focusID
+            ? '<div class="scope flex"><button id="reset">' +
+              icon("back") +
+              " Full run</button>" +
+              esc(name(by(focusID))) +
+              " · #" +
+              focusID +
+              "</div>"
+            : "";
+          if (focusID) $("reset").onclick = () => scope(0);
+          const q = $("query").value.trim().toLowerCase(),
+            flat = !!(filter || q);
+          const list = [];
+          function walk(s, d, last) {
+            if (
+              (!filter || s.Kind === filter || (filter === "error" && s.Error)) &&
+              (!q ||
+                (q.startsWith("#")
+                  ? "#" + s.ID === q
+                  : [s.Name, s.Type, s.CallID, s.Error].join(" ").toLowerCase().includes(q)))
+            )
+              list.push([s, flat ? 0 : d, last]);
+            const children = kids.get(s.ID) || [];
+            if (flat || !closed.has(s.ID))
+              children.forEach((c, i) => walk(c, d + 1, i === children.length - 1));
+          }
+          const root = by(focusID);
+          (root ? [root] : kids.get(0)).forEach((s) => walk(s, 0, true));
+          const start = root ? root.Start : 0,
+            total = Math.max(0.001, (root?.End || end) - start);
+          const cursor = $("cursor"),
+            lanes = $("lanes");
+          cursor.hidden = true;
+          lanes.onpointerleave = () => (cursor.hidden = true);
+          lanes.onpointermove = (e) => {
+            const track = e.target.closest(".track");
+            if (!track || e.pointerType === "touch") {
+              cursor.hidden = true;
+              return;
+            }
+            const axis = track.getBoundingClientRect();
+            const time = ((e.clientX - axis.left) / axis.width) * total;
+            cursor.style.left = e.clientX - lanes.getBoundingClientRect().left + "px";
+            cursor.firstElementChild.textContent = fmt(time);
+            cursor.hidden = false;
+          };
+          $("ticks").innerHTML = [0, 1, 2, 3, 4]
+            .map((i) => `<span style="left:${i * 25}%">${fmt((i * total) / 4)}</span>`)
+            .join("");
+          $("count").textContent = list.length + " / " + all.length;
+          $("fold").disabled = flat;
+          $("expand").disabled = flat;
+          visibleRows = list;
+          paintTimeline = windowRows(
+            $("rows"),
+            list,
+            rowHeight,
+            ([s, d, last]) => {
+              const duration = s.End ? s.End - s.Start : 0;
+              const left = Math.min(99.6, Math.max(0, ((s.Start - start) * 100) / total));
+              const w = Math.min(100 - left, (100 * duration) / total);
+              const toggle = kids.has(s.ID) && !flat;
+              const title = esc("#" + s.ID + " · " + name(s) + " · " + fmt(s.Start) + " → " + fmt(s.End));
+              return (
+                '<div tabindex="0" role="button" class="line ' +
+                s.Kind +
+                (s.ID === selected.ID ? " selected" : "") +
+                '" data-id="' +
+                s.ID +
+                '" title="' +
+                title +
+                '">' +
+                '<div class="label flex"><span class="gutter">' +
+                s.ID +
+                "</span>" +
+                (d
+                  ? '<span style="margin-left:min(' +
+                    ((d - 1) * 17 + 8) +
+                    'px,32%)" class="branch ' +
+                    (last ? "last" : "") +
+                    '"></span>'
+                  : "") +
+                (toggle
+                  ? '<button class="bare" title="' +
+                    (closed.has(s.ID) ? "Expand" : "Collapse") +
+                    '">' +
+                    icon(closed.has(s.ID) ? "right" : "down") +
+                    "</button>"
+                  : '<span class="bare desktop"></span>') +
+                badge(s.Kind) +
+                (spikes.has(s.ID)
+                  ? '<button title="Inspect context spike" class="alert spikeLink">▲ ' +
+                    plus(points.get(s.ID).delta) +
+                    "</button>"
+                  : "") +
+                '<b class="' +
+                (s.Error ? "fail" : "") +
+                '">' +
+                esc(name(s)) +
+                "</b>" +
+                (order.has(s.ID) ? '<span class="num">#' + order.get(s.ID) + "</span>" : "") +
+                "</div>" +
+                '<div class="track"><i class="bar" style="left:' +
+                left +
+                "%;width:" +
+                w +
+                "%;" +
+                (s.Error ? "--c:var(--bad)" : "") +
+                '"></i></div><div class="duration ' +
+                (s.Error ? "fail" : "") +
+                '">' +
+                (s.End ? fmt(duration) : "—") +
+                "</div></div>"
+              );
+            },
+            '<div class="details muted">No matching calls</div>',
+          );
+        }
+        $("filters").onclick = (e) => {
+          const b = e.target.closest("button");
+          if (b) {
+            filter = b.dataset.k;
+            render();
+          }
+        };
+        let searchTimer;
+        $("query").oninput = () => {
+          clearTimeout(searchTimer);
+          $("rows").scrollTop = 0;
+          if (all.length < 2000) render();
+          else
+            searchTimer = setTimeout(() => {
+              if (layout.isConnected) render();
+            }, 100);
+        };
+        $("fold").onclick = () => {
+          for (const id of kids.keys()) if (id && id !== focusID) closed.add(id);
+          render();
+        };
+        $("expand").onclick = () => {
+          closed.clear();
+          render();
+        };
+        $("rows").onclick = (e) => {
+          const row = e.target.closest(".line");
+          if (!row) return;
+          const id = +row.dataset.id;
+          if (e.target.closest(".spikeLink")) {
+            inspectSpike(id);
+            return;
+          }
+          if (e.target.closest("button")) {
+            if (!closed.delete(id)) closed.add(id);
+            render();
+            return;
+          }
+          selected = by(id);
+          tab = 0;
+          document.querySelector(".selected")?.classList.remove("selected");
+          row.classList.add("selected");
+          details();
+          if (innerWidth <= 1080) $("aside").scrollIntoView({ block: "start" });
+        };
+        $("rows").onkeydown = (e) => {
+          if (e.target.matches(".line") && ["Enter", " "].includes(e.key)) {
+            e.preventDefault();
+            e.target.click();
+          }
+        };
+        const json = (v) => JSON.stringify(v, null, 2);
+        function syntax(v) {
+          const text = json(v);
+          if (text.length > 24000) return esc(text);
+          return text
+            .split(/("(?:\\.|[^"\\])*"|true|false|null|-?\d+(?:\.\d+)?(?:e[+-]?\d+)?)/gi)
+            .map((t, i, a) =>
+              i % 2
+                ? '<span class="' +
+                  (t.startsWith('"') ? (a[i + 1].startsWith(":") ? "key" : "str") : "val") +
+                  '">' +
+                  esc(t) +
+                  "</span>"
+                : esc(t),
+            )
+            .join("");
+        }
+        function details() {
+          const s = selected,
+            path = [];
+          for (let p = by(s.Parent); p; p = by(p.Parent)) if (!delegate(p)) path.unshift(name(p));
+          const facts = [
+            ["Duration", s.End ? fmt(s.End - s.Start) : "—"],
+            ["Start time", "+" + fmt(s.Start)],
+          ];
+          if (spikes.has(s.ID))
+            facts.push(
+              ["Possible spike", plus(spikes.get(s.ID).delta)],
+              ["Typical step", plus(spikes.get(s.ID).typical)],
+            );
+          if (combined)
+            facts.push([
+              "Run",
+              prefix(s) + (runs[runOf.get(s.ID)].Name || source.Spans[runs[runOf.get(s.ID)].First - 1].Name),
+            ]);
+          if (s.CallID) facts.push(["Call ID", s.CallID]);
+          if (order.has(s.ID)) facts.push(["Occurrence", order.get(s.ID)]);
+          if (s.Tokens)
+            facts.push(
+              ["Total tokens", num(s.Tokens)],
+              ["Input", num(s.Prompt)],
+              ["Cached input", num(cachedOf(s))],
+              ["Output", num(s.Completion)],
+            );
+          const panels = tab
+            ? [["JSON", s]]
+            : [
+                ...(s.Error ? [["Error", s.Error]] : []),
+                [s.Kind === "Tool" ? "Arguments" : "Input", s.Input],
+                ["Output", s.Output],
+              ];
+          $("inspector").innerHTML =
+            '<div class="details"><div class="flex">' +
+            badge(s.Kind) +
+            '<div style="min-width:0"><small>' +
+            label[s.Kind] +
+            " · #" +
+            s.ID +
+            "</small><h2>" +
+            esc(name(s)) +
+            '</h2></div><div class="spacer"></div>' +
+            (kids.has(s.ID) && focusID !== s.ID
+              ? '<button class="square" title="Focus on this branch" id="focus">' +
+                icon("focus") +
+                "</button>"
+              : "") +
+            "</div>" +
+            (path.length ? '<div class="crumb">' + esc(path.join(" › ")) + "</div>" : "") +
+            '<div class="facts">' +
+            facts.map(([t, v]) => "<div><small>" + t + "</small><b>" + esc(v) + "</b></div>").join("") +
+            "</div></div>" +
+            '<div class="tabs">' +
+            ["Details", "JSON"]
+              .map((t, i) => '<button class="' + (tab === i ? "active" : "") + '">' + t + "</button>")
+              .join("") +
+            '</div><div id="payload">' +
+            panels
+              .map(
+                ([t, v], i) =>
+                  '<div class="flex"><b class="' +
+                  (t === "Error" ? "fail" : "") +
+                  '">' +
+                  t +
+                  '</b><div class="spacer"></div><button title="Copy" class="bare" data-copy="' +
+                  i +
+                  '">' +
+                  icon("copy") +
+                  "</button></div><pre>" +
+                  syntax(v) +
+                  "</pre>",
+              )
+              .join("") +
+            "</div>";
+          if ($("focus")) $("focus").onclick = () => scope(s.ID);
+          document.querySelectorAll(".tabs button").forEach(
+            (b, i) =>
+              (b.onclick = () => {
+                tab = i;
+                details();
+              }),
+          );
+          document.querySelectorAll("[data-copy]").forEach(
+            (b) =>
+              (b.onclick = async () => {
+                try {
+                  await navigator.clipboard.writeText(json(panels[b.dataset.copy][1]));
+                  $("toast").textContent = "Copied";
+                } catch {
+                  $("toast").textContent = "Clipboard unavailable";
+                }
+                $("toast").hidden = false;
+                setTimeout(() => ($("toast").hidden = true), 1700);
+              }),
+          );
+        }
+        const layout = document.querySelector(".layout");
+        const views = $("views"),
+          panel = $("analysis");
+        let activeView = "timeline",
+          current = agents.find((g) => g.alerts.length) || agents.find((g) => g.measured) || agents[0],
+          chosen;
+        const duration = (s) => (s.End ? fmt(s.End - s.Start) : "—");
+        const plus = (n) => (n == null ? "—" : "+" + num(n));
+        const jump = (s, label) => '<button class="link" data-jump="' + s.ID + '">' + label + "</button>";
+        const keyOf = (g) => g.agent.key ?? g.agent.ID;
+        const titleOf = (g) =>
+          (g.agent.key && combined ? runNumber(-g.agent.key - 1) + " · " : prefix(g.agent)) +
+          esc(g.agent.Name) +
+          (g.agent.ID ? " · #" + g.agent.ID : "");
+        const allAlerts = agents.flatMap((g) => g.alerts.map((point) => ({ g, point })));
+        const metric = (title, value) => "<div><small>" + title + "</small><b>" + value + "</b></div>";
+        observers.push({ disconnect: () => chartObserver?.disconnect() });
+        let paintRuns = () => {},
+          chartObserver,
+          openGroup = null;
+        // Compress dense overview lanes into pixel bins; full spans are kept
+        // for the timeline and for inspecting individual calls.
+        function activity(spans) {
+          const resolution = 1600,
+            bins = {
+              Agent: new Int32Array(resolution + 1),
+              Tool: new Int32Array(resolution + 1),
+              ChatModel: new Int32Array(resolution + 1),
+            };
+          const unit = resolution / Math.max(0.001, end);
+          for (const s of spans) {
+            if (!s.End || delegate(s)) continue;
+            const left = Math.min(resolution - 1, Math.floor(s.Start * unit));
+            bins[s.Kind][left]++;
+            bins[s.Kind][Math.min(resolution, Math.max(left + 1, Math.ceil(s.End * unit)))]--;
+          }
+          return Object.entries(bins)
+            .map(([kind, delta]) => {
+              let d = "",
+                active = 0,
+                first = 0;
+              for (let i = 0; i <= resolution; i++) {
+                if (!active && delta[i] > 0) first = i;
+                active += delta[i];
+                if (!active && delta[i] < 0) d += "M" + first + " 0H" + i + "V1H" + first + "Z";
+              }
+              return (
+                '<i class="' +
+                kind +
+                '" style="width:100%;left:0;background:none"><svg style="width:100%;height:100%;stroke:none;fill:var(--c)" viewBox="0 0 ' +
+                resolution +
+                ' 1" preserveAspectRatio="none"><path d="' +
+                d +
+                '"/></svg></i>'
+              );
+            })
+            .join("");
+        }
+        function runsView() {
+          panel.innerHTML = `<section class="surface">
+ <div class="pad topline runTop"><div><h2>Run activity</h2><div class="note">Shared time axis · Select a run to explore its calls</div></div>
+ <div class="flex runLegend"><i class="dot Agent"></i> Agent <i class="dot ChatModel"></i> LLM <i class="dot Tool"></i> Tool</div>
+ <label class="search flex">${icon("search")}<input id="runSearch" type="search" placeholder="Run or agent" aria-label="Search runs"></label></div>
+ <div class="scroll"><div class="lanes">
+ <div class="lane headings"><span>Run / Root agent</span><div class="scale">${[0, 1, 2, 3, 4].map((i) => "<span>" + fmt((i * end) / 4) + "</span>").join("")}</div><span>Duration</span><span>Tokens</span><span title="Recorded events only, not process exit status">Trace status</span><span></span></div>
+ <div id="runRows"></div></div></div></section>`;
+          const rows = runs.map((r, i) => {
+            const spans = all.slice(r.First - 1, r.First - 1 + r.Count);
+            const stop = spans.reduce((v, s) => Math.max(v, s.Start, s.End), r.Offset);
+            const total = spans.reduce((v, s) => v + s.Tokens, 0);
+            const hasError = spans.some((s) => s.Error),
+              unfinished = spans.some((s) => !s.End);
+            const alerts = spans.filter((s) => spikes.has(s.ID)).length;
+            const label = hasError ? "Error" : unfinished ? "Incomplete" : "No errors recorded";
+            const bars = () =>
+              spans.length > 120
+                ? activity(spans)
+                : spans
+                    .filter((s) => s.End && !delegate(s))
+                    .map((s) => {
+                      const left = Math.min(99.9, (100 * s.Start) / Math.max(end, 0.001));
+                      const width = Math.min(100 - left, (100 * (s.End - s.Start)) / Math.max(end, 0.001));
+                      return (
+                        '<i class="' +
+                        s.Kind +
+                        '" style="left:' +
+                        left +
+                        "%;width:" +
+                        width +
+                        '%" title="' +
+                        esc(s.Name) +
+                        " · " +
+                        duration(s) +
+                        '"></i>'
+                      );
+                    })
+                    .join("");
+            return {
+              text: [
+                r.Name,
+                r.RunID,
+                runNumber(i),
+                label,
+                ...spans.filter((s) => s.Kind === "Agent").map((s) => s.Name),
+              ]
+                .join(" ")
+                .toLowerCase(),
+              html: () => `<button class="lane" data-run="${i}" title="${esc(r.RunID)}">
+ <span class="runLabel"><b>${runNumber(i)}</b><span>${esc(r.Name || spans[0].Name)}<small>${esc(spans[0].Name)} · ${esc(r.RunID.slice(0, 8))}</small></span></span>
+
+ <span class="runTrack">${bars()}</span>
+ <span>${fmt(stop - r.Offset)}</span><span>${total ? num(total) : "—"}</span><span class="runState ${hasError || unfinished ? "fail" : ""}">${label}${alerts ? '<small class="alert">' + alerts + " spike" + (alerts === 1 ? "" : "s") + "</small>" : ""}</span>${icon("right")}</button>`,
+            };
+          });
+          const refresh = () => {
+            const q = $("runSearch").value.trim().toLowerCase();
+            $("runRows").scrollTop = 0;
+            paintRuns = windowRows(
+              $("runRows"),
+              rows.filter((r) => r.text.includes(q)),
+              76,
+              (r) => r.html(),
+              '<div class="pad muted">No matching runs</div>',
+              30,
+            );
+          };
+          $("runSearch").oninput = refresh;
+          refresh();
+        }
+        function show(view) {
+          if (view === "runs" && run) return mount(-1, "runs");
+          chartObserver?.disconnect();
+          chartObserver = null;
+          openGroup = refreshFlow = null;
+          paintRuns = () => {};
+          if (view === "timeline") panel.replaceChildren();
+          if (view === "runs") runsView();
+
+          activeView = view;
+          layout.hidden = view !== "timeline";
+          panel.hidden = !layout.hidden;
+          if (view === "runs") paintRuns();
+          if (view === "timeline" && !$("rows").childElementCount) {
+            render();
+            details();
+          }
+          for (const b of views.children) b.classList.toggle("active", b.dataset.view === view);
+          if (view === "concurrency") concurrencyView();
+          if (view === "agents") summaryView();
+          if (view === "graph") graphView();
+          if (view === "context") contextView();
+        }
+        $("spikeCount").innerHTML = spikes.size ? '<span class="alert">' + spikes.size + "</span>" : "";
+        views.onclick = (e) => {
+          const b = e.target.closest("button");
+          if (b) show(b.dataset.view);
+        };
+        panel.onclick = (e) => {
+          const b = e.target.closest("button");
+          if (!b) return;
+          const ds = b.dataset;
+          if (ds.mode) {
+            execution = ds.mode === "flow";
+            graphView();
+            return;
+          }
+          if (ds.run !== undefined) {
+            mount(+ds.run);
+            window.scrollTo(0, 0);
+            return;
+          }
+          if (ds.jump) {
+            show("timeline");
+            if (focusID || filter || $("query").value || closed.size) scope(0);
+            const row = reveal(+ds.jump);
+            if (row) {
+              row.click();
+              if (innerWidth > 1080) row.scrollIntoView({ block: "center" });
+            }
+          } else if (ds.context || ds.point) {
+            const id = Number(ds.context ?? ds.point);
+            current = agents.find((g) => keyOf(g) === id);
+            if (ds.point) return inspectSpike(+ds.call);
+            chosen = Number(ds.call) || null;
+            show("context");
+          } else if (ds.group) {
+            const box = $("list-" + ds.group);
+            box.hidden = !box.hidden;
+            if (!box.hidden) openGroup?.(+ds.group, box);
+            b.closest(".graphNode").querySelector(".bare").innerHTML = icon(box.hidden ? "right" : "down");
+          }
+        };
+        // Sweep half-open intervals. Keep the true maximum and its first
+        // timestamp per display column, even for subpixel bursts.
+        function concurrency(spans, total, width = 2048) {
+          const events = [], counts = new Int32Array(width), times = new Float64Array(width);
+          let missing = 0, busy = 0, parallel = 0, peak = 0, first = 0;
+          for (const s of spans) {
+            if (s.Kind !== "ChatModel") continue;
+            if (!s.End) missing++;
+            if (!(s.End > s.Start)) continue;
+            events.push([s.Start, 1], [s.End, -1]);
+          }
+          events.sort((a, b) => a[0] - b[0]);
+          for (let i = 0, active = 0; i < events.length;) {
+            const t = events[i][0];
+            while (i < events.length && events[i][0] === t) active += events[i++][1];
+            if (!active) continue;
+            const next = events[i][0];
+            busy += active * (next - t);
+            if (active > 1) parallel += next - t;
+            const left = Math.floor(t / total * width);
+            const right = Math.ceil(next / total * width);
+            if (active > peak) {
+              peak = active;
+              first = left;
+            }
+            for (let x = left; x < right; x++) {
+              if (active <= counts[x]) continue;
+              counts[x] = active;
+              times[x] = Math.max(t, x / width * total);
+            }
+          }
+          return { counts, times, peak, first, missing, parallel, mean: total ? busy / total : 0 };
+        }
+
+        let loadSeries;
+        function concurrencyView() {
+          const { counts, times, peak, first, missing, parallel, mean } = loadSeries ??= concurrency(all, end);
+          const width = counts.length;
+          const warning = missing ? ' · Excluded calls without an end time: ' + num(missing) : '';
+          panel.innerHTML = `<section class="surface pad">
+            <div class="topline"><h2>LLM concurrency</h2>
+            <div class="flex">Peak <b id="peakCalls">${num(peak)}</b> &nbsp; Average <b>${mean.toFixed(2)}</b> &nbsp; Time with 2+ calls <b>${fmt(parallel)}</b></div></div>
+            <div class="note">${peak ? "Maximum simultaneous model calls per time slice · Select a slice to inspect its peak" : "No model calls with a recorded duration"}${warning}</div>
+            <div id="loadChart"></div></section>`;
+          if (!peak) return;
+          let d = "M0 " + peak;
+          for (let i = 0; i < width; i++)
+            if (counts[i] !== counts[i - 1]) d += "H" + i + "V" + (peak - counts[i]);
+          d += "H" + width + "V" + peak;
+          const step = Math.ceil(peak / 5);
+          let grid = "";
+          for (let n = peak; n >= 0; n -= step)
+            grid += `<div class="loadTick" style="top:${100 - n / peak * 100}%"><span>${num(n)}</span></div>`;
+          $("loadChart").innerHTML = `<div class="loadWrap">
+            <div id="loadPlot">${grid}
+            <svg viewBox="0 0 ${width} ${peak}" preserveAspectRatio="none">
+            <path d="${d}" fill="var(--accent)" fill-opacity=".16" stroke="var(--accent)" stroke-width="1.5" vector-effect="non-scaling-stroke"/></svg>
+            <i id="loadCursor"></i></div>
+            <div class="loadAxis">${[0,1,2,3,4].map(i => "<span>" + fmt(end*i/4) + "</span>").join("")}</div>
+            <input id="loadSlider" type="range" aria-label="Concurrency time slice" min="0" max="${width - 1}"></div>
+            <div class="topline"><h3 id="loadTime"></h3><button id="firstPeak">First peak</button></div>
+            <div class="scroll"><table><thead><tr><th>Model call</th><th>Agent</th><th>Start</th><th>End</th><th>Duration</th></tr></thead><tbody id="activeCalls"></tbody></table></div>`;
+          const slider = $("loadSlider"), plot = $("loadPlot");
+          function select(x) {
+            const t = counts[x] ? times[x] : x / width * end;
+            slider.value = x;
+            $("loadCursor").style.left = (100 * t / end) + "%";
+            $("loadTime").textContent = "+" + fmt(t) + " · " + num(counts[x]) + " active";
+            slider.setAttribute("aria-valuetext", $("loadTime").textContent);
+            $("activeCalls").innerHTML = counts[x] ? agents.map(g => {
+              return g.models.filter(s => s.Start <= t && s.End > t).map(s =>
+                `<tr><td>${jump(s, "#" + s.ID + " · " + esc(name(s)))}</td><td>${titleOf(g)}</td><td>${fmt(s.Start)}</td><td>${fmt(s.End)}</td><td>${duration(s)}</td></tr>`
+              ).join("");
+            }).join("") : "";
+          }
+          let frame;
+          function schedule(x) {
+            cancelAnimationFrame(frame);
+            frame = requestAnimationFrame(() => {
+              if (slider.isConnected) select(x);
+            });
+          }
+          plot.onclick = e => {
+            const rect = plot.getBoundingClientRect();
+            schedule(Math.max(0, Math.min(width - 1, Math.floor((e.clientX - rect.left) / rect.width * width))));
+          };
+          slider.oninput = () => schedule(+slider.value);
+          $("firstPeak").onclick = () => schedule(first);
+          select(first);
+        }
+
+        function summaryView() {
+          const usage = (g, v) =>
+            g.measured || g.total ? num(v) + (g.measured < g.models.length ? " *" : "") : "—";
+          panel.innerHTML = `<section class="surface"><div class="pad"><h2>Agent summary</h2>
+ <div class="note">One row per invocation. Calls and tokens belong to the nearest agent. Duration includes nested agents. Select an agent to inspect its timeline.</div></div>
+ <div class="scroll"><table><thead><tr>${["Agent", "Duration", "LLM calls", "Tool calls", "Input", "Cached", "Output", "Total tokens", "Peak context", "Spikes", "Errors"].map((t) => "<th>" + t + "</th>").join("")}</tr></thead><tbody>
+ ${agents.map((g) => `<tr><td>${g.agent.ID ? jump(g.agent, badge("Agent") + titleOf(g)) : titleOf(g)}</td><td>${duration(g.agent)}</td><td>${g.models.length}</td><td>${g.tools.length}</td><td>${usage(g, g.input)}</td><td>${usage(g, g.cached)}</td><td>${usage(g, g.output)}</td><td>${usage(g, g.total)}</td><td>${g.peak ? '<button class="link" data-context="' + keyOf(g) + '" data-call="' + g.models.find((s) => s.Prompt === g.peak).ID + '">' + num(g.peak) + icon("right") + "</button>" : "—"}</td><td class="${g.alerts.length ? "alert" : ""}">${g.alerts.length}</td><td class="${g.errors ? "fail" : ""}">${g.errors}</td></tr>`).join("")}
+ </tbody></table></div><div class="pad note">Tool calls include agent delegations. Errors count failed events. Cached reads are included in input. Zero may mean cache usage was not reported. * Partial usage. Peak context is the largest reported input, not a sum.</div></section>`;
+        }
+        // Each subtree is a sequence of stages. Overlapping siblings occupy
+        // separate lanes in a stage. Independent roots never share an edge.
+        function flowPlan(roots, children) {
+          const nodes = [],
+            links = [];
+          function build(s) {
+            const stages = [];
+            for (const child of [...(children.get(s.ID) || [])].sort(
+              (a, b) => a.Start - b.Start || a.ID - b.ID,
+            )) {
+              let stage = stages.at(-1);
+              if (!stage || child.Start >= stage.end) {
+                stage = { branches: [], end: 0, width: 0, height: 0 };
+                stages.push(stage);
+              }
+              const branch = build(child);
+              stage.end = Math.max(stage.end, child.End || child.Start);
+              stage.width = Math.max(stage.width, branch.width);
+              stage.height += branch.height;
+              stage.branches.push(branch);
+            }
+            return {
+              s,
+              stages,
+              width: 1 + stages.reduce((n, st) => n + st.width, 0),
+              height: stages.reduce((n, st) => Math.max(n, st.height), 1),
+            };
+          }
+          function place(tree, col, row) {
+            const node = { s: tree.s, col, row: row + (tree.height - 1) / 2 };
+            nodes.push(node);
+            let exits = [node];
+            col++;
+            for (const stage of tree.stages) {
+              const next = [],
+                entries = [];
+              let y = row;
+              for (const branch of stage.branches) {
+                entries.push(nodes.length);
+                for (const exit of place(branch, col, y)) next.push(exit);
+                y += branch.height;
+              }
+              links.push({ exits, entries: entries.map((i) => nodes[i]), col });
+              exits = next;
+              col += stage.width;
+            }
+            return exits;
+          }
+          let height = 0,
+            width = 0;
+          for (const root of roots) {
+            const tree = build(root);
+            place(tree, 0, height);
+            height += tree.height;
+            width = Math.max(width, tree.width);
+          }
+          return { nodes, links, height, width };
+        }
+        let execution = location.hash === "#flow",
+          flowRoot = 0,
+          zoom = 0.9,
+          flowSelection = null,
+          scrollX = 0,
+          scrollY = 0;
+        function flowHeader() {
+          return `<div class="pad"><div class="flowHead"><h2>Call graph</h2><div class="flowModes">
+ <button data-mode="aggregate" aria-pressed="${!execution}">Aggregated</button>
+ <button data-mode="flow" aria-pressed="${execution}">Execution flow</button></div></div>
+ <div class="note">${execution ? "Read left to right. Overlapping calls under the same parent branch into separate lanes. Spacing shows order, not duration." : "Edges show parent calls. Repeated leaves are grouped by name. Expand a group to inspect individual calls. Σ adds durations, including overlaps."}</div></div>`;
+        }
+        function flowPreview(s) {
+          if (s.Error) return s.Error;
+          if (s.Kind === "Tool") {
+            const v = s.Input;
+            if (v && typeof v === "object" && !Array.isArray(v))
+              return (
+                Object.entries(v)
+                  .map(([k, x]) => k + ": " + (typeof x === "string" ? x : JSON.stringify(x)))
+                  .join(" · ") || "{}"
+              );
+            return typeof v === "string" ? v : JSON.stringify(v);
+          }
+          if (s.Kind === "Agent") return s.Input?.at?.(-1)?.content || s.Type || "Agent";
+          const calls = s.Output?.tool_calls;
+          return calls?.length
+            ? calls.map((c) => c.function?.name).join(" + ")
+            : s.Output?.content || s.Type || "Model response";
+        }
+        function executionView() {
+          const roots = flowRoot ? [by(flowRoot)] : kids.get(0);
+          const plan = flowPlan(roots, kids);
+          const { nodes, links } = plan;
+          const dx = 274,
+            dy = 146,
+            pad = 25,
+            cardW = 216,
+            cardH = 116;
+          const X = (n) => pad + n.col * dx,
+            Y = (n) => pad + n.row * dy;
+          const width = 2 * pad + (plan.width - 1) * dx + cardW,
+            height = 2 * pad + (plan.height - 1) * dy + cardH;
+          const indexByID = new Map(nodes.map((n) => [n.s.ID, n]));
+          if (!indexByID.has(flowSelection))
+            flowSelection = nodes.find((n) => n.s.Kind === "Tool" && !delegate(n.s))?.s.ID || nodes[0].s.ID;
+          const options = all
+            .filter((s) => s.Kind === "Agent")
+            .map(
+              (s) =>
+                '<option value="' +
+                s.ID +
+                '" ' +
+                (flowRoot === s.ID ? "selected" : "") +
+                ">" +
+                esc(prefix(s) + s.Name) +
+                " · #" +
+                s.ID +
+                "</option>",
+            )
+            .join("");
+          panel.innerHTML = `<section class="surface">${flowHeader()}
+ <div class="flowControls"><select id="flowBranch" aria-label="Agent branch"><option value="0">All branches</option>${options}</select><small>${num(nodes.length)} calls</small><div class="spacer"></div>
+ <label for="flowZoom">Zoom</label><input type="range" id="flowZoom" min="35" max="150" step="5" value="${Math.round(zoom * 100)}"><output id="zoomReadout"></output>
+ <button id="flowReset" title="Reset zoom and position">Reset</button></div>
+ <div id="flowViewport" tabindex="0" aria-label="Execution flow"><div id="flowSize"><div id="flowStage"></div></div></div>
+ <div class="flowNav"><button class="square" id="flowPrev" aria-label="Previous column">‹</button>
+ <input id="flowScroll" aria-label="Scroll execution flow" type="range" min="0" max="10000" value="0">
+ <button class="square" id="flowNext" aria-label="Next column">›</button><output id="flowPosition"></output></div>
+ <div class="flowDetails" id="flowDetails"></div></section>`;
+          const viewport = $("flowViewport"),
+            size = $("flowSize"),
+            stage = $("flowStage"),
+            range = $("flowScroll");
+          const cols = Array.from({ length: plan.width }, () => []);
+          for (const node of nodes) cols[node.col].push(node);
+          const longEdges = [];
+          // Index orthogonal edges by their destination column. Clip long joins to
+          // the visible rectangle instead of rasterizing one enormous SVG.
+          const wires = Array.from({ length: plan.width }, () => []);
+          for (const { exits, entries, col } of links) {
+            const join = pad + col * dx - (dx - cardW) / 2;
+            let min = Infinity,
+              max = -Infinity;
+            const track = (n, to) => {
+              const y = Y(n) + cardH / 2;
+              min = Math.min(min, y);
+              max = Math.max(max, y);
+              const left = to ? join : X(n) + cardW;
+              const right = to ? X(n) - 4 : join;
+              const edge = { left, right, y, to };
+              // A short branch may have a long wire to the join column.
+              wires[col].push(edge);
+              if (!to && col > n.col + 1) longEdges.push(edge);
+            };
+            for (const n of exits) track(n, false);
+            for (const n of entries) track(n, true);
+            if (max > min) wires[col].push({ x: join, min, max });
+          }
+          stage.innerHTML = '<svg class="wires" aria-hidden="true"><path/></svg><div id="flowNodes"></div>';
+          const svg = stage.querySelector("svg"),
+            wirePath = svg.firstElementChild;
+          function drawWires(lo, hi, top, bottom) {
+            const x0 = lo * dx,
+              y0 = top * dy,
+              x1 = hi * dx,
+              y1 = bottom * dy;
+            const parts = [];
+            function add(edge) {
+              const { x, min, max, y, left, right, to } = edge;
+              if (x != null) {
+                if (max >= y0 && min <= y1)
+                  parts.push("M" + x + " " + Math.max(min, y0) + "V" + Math.min(max, y1));
+              } else if (y >= y0 && y <= y1 && right >= x0 && left <= x1) {
+                parts.push(
+                  "M" +
+                    Math.max(left, x0) +
+                    " " +
+                    y +
+                    "H" +
+                    Math.min(right, x1) +
+                    (to ? "m-6 -5l6 5-6 5" : ""),
+                );
+              }
+            }
+            for (let i = lo; i < hi; i++) for (const edge of wires[i]) add(edge);
+            for (const edge of longEdges) if (edge.right >= x1 - 4) add(edge);
+            svg.style.cssText =
+              "left:" + x0 + "px;top:" + y0 + "px;width:" + (x1 - x0) + "px;height:" + (y1 - y0) + "px";
+            svg.setAttribute("viewBox", [x0, y0, x1 - x0, y1 - y0].join(" "));
+            wirePath.setAttribute("d", parts.join(""));
+          }
+          function card({ s, col, row }) {
+            const preview = String(flowPreview(s)),
+              count = order.get(s.ID);
+            const parent = by(s.Parent);
+            const hint = (parent ? name(parent) + " · " : "") + duration(s);
+            return `<button class="flowCard ${s.Kind}" style="left:${X({ col })}px;top:${Y({ row })}px" data-node="${s.ID}" aria-pressed="${s.ID === flowSelection}" title="${esc(name(s) + " · " + preview.slice(0, 400))}">
+ <span class="flex">${badge(s.Kind)}<b>${esc(name(s))}</b><span class="id ${s.Error || spikes.has(s.ID) ? "alert" : ""}">${s.Error ? "Error" : spikes.has(s.ID) ? "Spike" : "#" + s.ID}</span></span>
+ <span class="arg">${esc(preview.slice(0, 160))}</span><small>${count ? "No. " + count + " · " : ""}${esc(hint)}</small></button>`;
+          }
+          function detailsFlow() {
+            const s = by(flowSelection),
+              parts = [];
+            for (let p = by(s.Parent); p; p = by(p.Parent)) if (!delegate(p)) parts.unshift(name(p));
+            const count = order.get(s.ID);
+            $("flowDetails").innerHTML = `<div class="flowDetailHead">${badge(s.Kind)}<b>${esc(name(s))}</b>
+ <small>#${s.ID} · ${duration(s)}${count ? " · Occurrence " + count : ""}${s.CallID ? " · " + esc(s.CallID) : ""}</small>
+ <small>${esc(parts.join(" › "))}</small>${jump(s, "Open in timeline " + icon("right"))}</div>
+ <div class="flowPayload"><div><b>${s.Kind === "Tool" ? "Arguments" : "Input"}</b><pre>${esc(json(s.Input))}</pre></div><div><b>${s.Error ? "Error" : "Output"}</b><pre>${esc(json(s.Error || s.Output))}</pre></div></div>`;
+          }
+          let lastWindow = "";
+          const container = $("flowNodes"),
+            mounted = new Map();
+          function syncFlow() {
+            if (!viewport.isConnected) return;
+            const limit = Math.max(0, viewport.scrollWidth - viewport.clientWidth);
+            scrollX = viewport.scrollLeft;
+            scrollY = viewport.scrollTop;
+            range.disabled = !limit;
+            range.value = limit ? Math.round((scrollX / limit) * 10000) : 0;
+            $("flowPrev").disabled = scrollX < 1;
+            $("flowNext").disabled = scrollX >= limit - 1;
+            const a = Math.max(0, Math.floor(scrollX / (dx * zoom))),
+              b = Math.min(plan.width, Math.ceil((scrollX + viewport.clientWidth) / (dx * zoom)));
+            const lo = Math.max(0, a - 2),
+              hi = Math.min(plan.width, b + 2);
+            const top = Math.max(0, Math.floor(scrollY / (dy * zoom)) - 2),
+              bottom = Math.min(plan.height, Math.ceil((scrollY + viewport.clientHeight) / (dy * zoom)) + 2);
+            const next = [a, b, top, bottom].join("/");
+            if (next === lastWindow) return;
+            lastWindow = next;
+            $("flowPosition").textContent = a + 1 + "–" + b + " / " + plan.width;
+            drawWires(lo, hi, top, bottom);
+            for (const [id, el] of mounted) {
+              const { row, col } = indexByID.get(id);
+              if (col < lo || col >= hi || row < top || row >= bottom) {
+                el.remove();
+                mounted.delete(id);
+              }
+            }
+            const added = [];
+            for (let c = lo; c < hi; c++)
+              for (const node of cols[c]) {
+                if (node.row >= top && node.row < bottom && !mounted.has(node.s.ID)) added.push(card(node));
+              }
+            if (added.length) {
+              const fragment = document.createElement("template");
+              fragment.innerHTML = added.join("");
+              for (const el of fragment.content.children) mounted.set(+el.dataset.node, el);
+              container.append(fragment.content);
+            }
+          }
+          function scale(x, y) {
+            size.style.width = Math.ceil(width * zoom) + "px";
+            size.style.height = Math.ceil(height * zoom) + "px";
+            stage.style.transform = "scale(" + zoom + ")";
+            $("zoomReadout").textContent = Math.round(zoom * 100) + "%";
+            $("flowZoom").value = Math.round(zoom * 100);
+            viewport.scrollLeft = x;
+            viewport.scrollTop = y;
+            syncFlow();
+          }
+          $("flowBranch").onchange = (e) => {
+            flowRoot = +e.target.value;
+            scrollX = scrollY = 0;
+            flowSelection = null;
+            executionView();
+          };
+          stage.onclick = (e) => {
+            const btn = e.target.closest("[data-node]");
+            if (!btn) return;
+            stage.querySelector('[aria-pressed="true"]')?.setAttribute("aria-pressed", "false");
+            flowSelection = +btn.dataset.node;
+            btn.setAttribute("aria-pressed", "true");
+            detailsFlow();
+          };
+          viewport.onscroll = syncFlow;
+          range.oninput = () => {
+            viewport.scrollLeft = ((viewport.scrollWidth - viewport.clientWidth) * range.value) / 10000;
+            syncFlow();
+          };
+          $("flowPrev").onclick = () => {
+            viewport.scrollLeft -= dx * zoom;
+            syncFlow();
+          };
+          $("flowNext").onclick = () => {
+            viewport.scrollLeft += dx * zoom;
+            syncFlow();
+          };
+          $("flowZoom").oninput = (e) => {
+            const previous = zoom;
+            zoom = +e.target.value / 100;
+            const cx = viewport.clientWidth / 2,
+              cy = viewport.clientHeight / 2;
+            scale(((scrollX + cx) * zoom) / previous - cx, ((scrollY + cy) * zoom) / previous - cy);
+          };
+          $("flowReset").onclick = () => {
+            zoom = 0.9;
+            scale(0, 0);
+          };
+          scale(scrollX, scrollY);
+          detailsFlow();
+          refreshFlow = syncFlow;
+        }
+        let refreshFlow = null;
+        observe(panel, () => {
+          if (activeView === "graph" && execution) refreshFlow?.();
+        });
+
+        function graphView() {
+          refreshFlow = null;
+          openGroup = null;
+          if (execution) return executionView();
+
+          const grouped = new Map();
+          const deferred = new Map();
+          // Avoid constructing every nested subtree before it is requested.
+          const largeTree = all.length > 5000;
+          openGroup = (id, box) => {
+            if (deferred.has(id)) {
+              if (!box.childElementCount) box.innerHTML = branch(deferred.get(id), 1);
+              return;
+            }
+            const group = grouped.get(id);
+            if (!group || box.childElementCount) return;
+            windowRows(
+              box,
+              group,
+              30,
+              (c) =>
+                jump(
+                  c,
+                  "#" +
+                    c.ID +
+                    (spikes.has(c.ID) ? " · Spike" : "") +
+                    (c.Error ? " · Error" : "") +
+                    "<small>" +
+                    duration(c) +
+                    "</small>",
+                ),
+              "",
+              60,
+            );
+          };
+          function branch(nodes, depth = 0) {
+            const groups = new Map();
+            for (const s of nodes) {
+              const key =
+                s.Kind === "Agent" || kids.has(s.ID)
+                  ? s.ID
+                  : JSON.stringify([runOf.get(s.ID), s.Kind, s.Name, s.Type]);
+              if (!groups.has(key)) groups.set(key, []);
+              groups.get(key).push(s);
+            }
+            return Array.from(groups.values(), (group) => {
+              const s = group[0],
+                nested = kids.get(s.ID),
+                many = group.length > 1;
+              if (many) grouped.set(s.ID, group);
+              const lazy = largeTree && depth > 0 && nested;
+              if (lazy) deferred.set(s.ID, nested);
+              const warned = group.some((c) => spikes.has(c.ID)),
+                failed = group.some((c) => c.Error);
+              const text = esc(name(s)),
+                toggle = 'data-group="' + s.ID + '"';
+              return `<div class="treeNode"><div><div class="graphNode ${s.Kind}">${badge(s.Kind)}
+ <button class="link" title="${text}" ${many ? toggle : 'data-jump="' + s.ID + '"'}>${text}<small>${many ? group.length + " calls · Σ " + fmt(group.reduce((n, c) => n + (c.End ? c.End - c.Start : 0), 0)) : "#" + s.ID + " · " + duration(s)}${warned ? " · Spike" : ""}${failed ? " · Error" : ""}</small></button>
+ ${many || nested ? '<button class="bare" title="Toggle branch" ' + toggle + ">" + icon(many || lazy ? "right" : "down") + "</button>" : ""}</div>
+ ${many ? '<div class="groupList" hidden id="list-' + s.ID + '"></div>' : ""}</div>
+ ${nested ? '<div class="children" id="list-' + s.ID + '"' + (lazy ? " hidden" : "") + ">" + (lazy ? "" : branch(nested, depth + 1)) + "</div>" : ""}</div>`;
+            }).join("");
+          }
+          panel.innerHTML =
+            '<section class="surface">' +
+            flowHeader() +
+            '<div id="graph">' +
+            branch(kids.get(0) || []) +
+            "</div></section>";
+        }
+        function contextView() {
+          chartObserver?.disconnect();
+          chartObserver = null;
+          if (!current) {
+            panel.textContent = "No agents recorded";
+            return;
+          }
+          const g = current,
+            measured = g.models.filter((s) => s.Prompt);
+          if (!g.models.some((s) => s.ID === chosen))
+            chosen = g.alerts[0]?.s.ID || measured.at(-1)?.ID || g.models.at(-1)?.ID;
+          const overview = !combined || runs.length === 1;
+          const cards = overview
+            ? `<div class="growthCards">${agents
+                .map((item) => {
+                  const available = item.models.filter((m) => m.Prompt);
+                  return `<section class="surface pad growthCard" data-agent="${keyOf(item)}">
+             <div class="topline"><h3>${titleOf(item)}</h3>${item.alerts.length ? '<span class="alert">' + item.alerts.length + " spike" + (item.alerts.length === 1 ? "" : "s") + "</span>" : ""}</div>
+             <div class="note">Input tokens · ${item.measured} of ${item.models.length} calls measured</div>
+             <div class="metricRow">${metric("First", available.length ? num(available[0].Prompt) : "—") + metric("Latest", available.length ? num(available.at(-1).Prompt) : "—") + metric("Peak", item.peak ? num(item.peak) : "—")}</div>
+             <div class="chartBox"></div></section>`;
+                })
+                .join("")}</div>`
+            : "";
+          panel.innerHTML =
+            cards +
+            `<div class="contextGrid"><section class="surface pad">${overview ? "" : "<div>"}
+          ${
+            overview
+              ? ""
+              : `
+ <div class="topline"><h2>Context growth</h2><select id="agentPicker" aria-label="Agent invocation">${agents.map((item) => '<option value="' + keyOf(item) + '" ' + (item === g ? "selected" : "") + ">" + titleOf(item) + "</option>").join("")}</select></div>
+ <div class="note">Input tokens per model call · ${g.measured} of ${g.models.length} calls reported usage</div>
+ <div class="metricRow">${metric("First input", num(measured[0]?.Prompt || 0).replace(/^0$/, "—")) + metric("Latest input", measured.length ? num(measured.at(-1).Prompt) : "—") + metric("Peak input", g.peak ? num(g.peak) : "—") + metric("Possible spikes", g.alerts.length)}</div>
+ <div id="plot"></div></div>`
+          }<div id="chosen"></div></section>
+ <section class="surface pad"><div class="topline"><h2>Possible spikes</h2><span class="count">All agents · ${spikes.size}</span></div>
+ ${allAlerts.map(({ g: item, point: p }) => `<button class="callCard ${chosen === p.s.ID ? "active" : ""}" data-point="${keyOf(item)}" data-call="${p.s.ID}"><strong class="alert">${plus(p.delta)} tokens</strong><span class="note">${titleOf(item)} · Call ${p.index}</span><span class="note">Typical step ${plus(p.typical)} · Threshold ${num(p.threshold)}</span></button>`).join("") || '<p class="note">No spikes flagged.</p>'}
+ <p class="note">${agents.reduce((n, item) => n + item.checked, 0)} changes checked across all agents. Each baseline needs 7 comparable calls.</p>
+ <details><summary>How detection works</summary><p class="note">Each agent invocation has a separate baseline. We compare input growth to the previous 5–12 steps. A flag requires at least 2,048 new tokens, 25% of the previous input, 4× the median step and 6 scaled median absolute deviations above that median.</p><p class="note">Missing usage, failures, overlaps, model changes and decreases reset the baseline. A spike may be intentional. Token counts alone cannot identify its cause.</p></details></section></div>`;
+          if (overview && agents.length > 18) {
+            chartObserver = new IntersectionObserver(
+              (entries) => {
+                for (const { target: card, isIntersecting } of entries) {
+                  if (!card.isConnected) continue;
+                  const plot = card.querySelector(".chartBox");
+                  if (isIntersecting) drawSeries(agents[+card.dataset.idx], plot, true);
+                  else {
+                    plot.replaceChildren();
+                    delete plot.dataset.draw;
+                  }
+                }
+              },
+              { rootMargin: "300px 0px" },
+            );
+            panel.querySelectorAll(".growthCard").forEach((card, i) => {
+              card.dataset.idx = i;
+              chartObserver.observe(card);
+            });
+          }
+          if (!overview)
+            $("agentPicker").onchange = (e) => {
+              current = agents.find((item) => keyOf(item) === +e.target.value);
+              chosen = null;
+              contextView();
+            };
+          drawChart();
+        }
+        function inspectSpike(id) {
+          const item = allAlerts.find((a) => a.point.s.ID === id);
+          if (!item) return;
+          current = item.g;
+          chosen = id;
+          show("context");
+          $("chosen").scrollIntoView({ block: "start" });
+        }
+        function exchange(g, p) {
+          const s = p.s,
+            previous = g.models[p.index - 2];
+          const input = s.Input,
+            before = previous?.Input;
+          const isList = Array.isArray(input) && Array.isArray(before);
+          const appended =
+            isList &&
+            before.length <= input.length &&
+            before.every((m, i) => JSON.stringify(m) === JSON.stringify(input[i]));
+          const changes = appended ? input.slice(before.length) : null;
+          const raw = (label, v) =>
+            '<details class="raw"><summary>' + label + "</summary><pre>" + esc(json(v)) + "</pre></details>";
+          const pretty = (v) => {
+            if (typeof v === "string") {
+              try {
+                return JSON.parse(v);
+              } catch {
+                return v;
+              }
+            }
+            return v;
+          };
+          const code = (v) => "<pre>" + (typeof v === "string" ? esc(v) : esc(json(v))) + "</pre>";
+          const bytes = (v) => new TextEncoder().encode(typeof v === "string" ? v : JSON.stringify(v)).length;
+          const size = (n) => (n >= 1024 ? (n / 1024).toFixed(1) + " KiB" : num(n) + " B");
+          const newMessages = changes?.map((m, i) => ({ m, i, length: bytes(m?.content || m) })) || [];
+          const largest = newMessages.reduce((a, b) => (!a || b.length > a.length ? b : a), null);
+          const toolMessages = newMessages.filter((x) => x.m?.role === "tool");
+          const matched = new Map();
+          for (const { m, i } of toolMessages) {
+            if (!m.tool_call_id) continue;
+            const candidates = g.tools.filter(
+              (t) =>
+                t.CallID === m.tool_call_id &&
+                t.Start >= previous.Start &&
+                t.Start <= s.Start &&
+                (!m.tool_name || m.tool_name === t.Name),
+            );
+            if (candidates.length === 1) matched.set(i, candidates[0]);
+          }
+          let overview = "";
+          if (largest) {
+            const { m, length, i } = largest,
+              t = matched.get(i);
+            const title =
+              m?.role === "tool" ? (m.tool_name || t?.Name || "Tool") + " result" : m?.role || "Message";
+            overview = `<div class="source"><b>Largest new message</b> <span>${esc(title)} · ${size(length)}</span>${t ? jump(t, "Tool call #" + t.ID + icon("right")) : ""}</div>`;
+          }
+          let request = "";
+          if (!appended) {
+            request =
+              '<p class="note">The previous input is not an exact prefix. Showing the recorded request without attributing the change.</p>' +
+              code(input);
+          } else if (!changes.length) {
+            request =
+              '<p class="note">No new messages in the recorded input. The token change cannot be attributed to a message.</p>';
+          } else {
+            request =
+              '<p class="note">' +
+              num(before.length) +
+              " unchanged messages hidden · " +
+              num(changes.length) +
+              " added since call " +
+              (p.index - 1) +
+              "</p>";
+            request += newMessages
+              .map(({ m, i, length }) => {
+                const t = matched.get(i);
+                if (m?.role === "tool") {
+                  return `<div class="exchangeTitle">${badge("Tool")}<b>${esc(m.tool_name || t?.Name || "Tool")}</b><small>${esc(m.tool_call_id || "")} · ${size(length)}</small>${t ? jump(t, "#" + t.ID) : ""}</div><div class="exchangeGrid">${t ? "<div><small>Tool request</small>" + code(t.Input) + "</div>" : ""}<div><small>Tool response in model input</small>${code(pretty(m.content ?? m))}</div></div>`;
+                }
+                if (
+                  m?.role === "assistant" &&
+                  !m.content &&
+                  m.tool_calls?.length &&
+                  m.tool_calls.every(
+                    (c) => c.id && Array.from(matched.values()).some((t) => t.CallID === c.id),
+                  )
+                )
+                  return raw("Previous assistant tool call", m);
+                return (
+                  '<div class="exchangeTitle"><b>' +
+                  esc(m?.role || "Message") +
+                  "</b><small>" +
+                  size(length) +
+                  "</small></div>" +
+                  code(m?.content || m)
+                );
+              })
+              .join("");
+          }
+          return `<section class="exchange">${overview}<h3>Model request · Call ${p.index}</h3>${request}${raw("Full model request", input)}
+ <h3>Model response · Call ${p.index}</h3>${code(s.Output)}
+ <p class="note">Sizes refer to message content in bytes. The token change covers the entire input. This response was generated after the increase.</p></section>`;
+        }
+
+        function drawChart() {
+          if ($("plot")) drawSeries(current, $("plot"), false);
+          else
+            panel.querySelectorAll(".growthCard").forEach((card, i) => {
+              card.classList.toggle("active", current === agents[i]);
+              const plot = card.querySelector(".chartBox");
+              if (!chartObserver || plot.dataset.draw) drawSeries(agents[i], plot, true);
+            });
+          const p = points.get(chosen);
+          if (!p) {
+            $("chosen").textContent = "No model calls recorded for this agent.";
+            return;
+          }
+          if ($("chosen").dataset.selected === String(chosen)) return;
+          $("chosen").dataset.selected = chosen;
+          $("chosen").innerHTML =
+            `<div class="topline"><h3>${titleOf(current)} · Call ${p.index} · ${esc(name(p.s))}</h3>${jump(p.s, "Open #" + chosen + " in timeline " + icon("right"))}</div>
+ <div class="metricRow">${metric("Input", p.s.Prompt ? num(p.s.Prompt) : "—") + metric("Change", plus(p.delta)) + metric("Typical step", plus(p.typical)) + metric("Flag threshold", plus(p.threshold))}</div>
+ <div class="${spikes.has(chosen) ? "alert" : "note"}">${p.reason}</div>${spikes.has(chosen) ? exchange(current, p) : ""}`;
+          for (const b of panel.querySelectorAll(".callCard"))
+            b.classList.toggle("active", +b.dataset.call === chosen);
+        }
+        function drawSeries(g, plot, compact) {
+          const key = plot.clientWidth + ":" + (current === g ? chosen : "");
+          if (plot.dataset.draw === key) return;
+          plot.dataset.draw = key;
+          if (!g.peak) {
+            plot.innerHTML = '<p class="note">No input token counts available for this invocation.</p>';
+            return;
+          }
+          const w = plot.clientWidth,
+            h = compact ? 188 : 290,
+            x0 = w < 450 ? 50 : 74,
+            x1 = w - 16,
+            y0 = 20,
+            y1 = h - 40;
+          const x = (i) =>
+            g.models.length === 1 ? (x0 + x1) / 2 : x0 + ((x1 - x0) * i) / (g.models.length - 1);
+          const y = (n) => y1 - ((y1 - y0) * n) / g.peak;
+          let grid = "",
+            path = "",
+            dots = "",
+            move = true;
+          for (let k = 0; k <= 4; k++) {
+            const value = Math.round((g.peak * k) / 4);
+            grid += `<path stroke="var(--line)" d="M${x0} ${y(value)}H${x1}"/><text text-anchor="end" x="${x0 - 9}" y="${y(value) + 4}">${num(value)}</text>`;
+          }
+          const step = Math.max(1, Math.ceil((g.models.length * 46) / (x1 - x0)));
+          const stride = Math.ceil(g.models.length / Math.max(240, (x1 - x0) / 3));
+          g.models.forEach((s, i) => {
+            if (i % step === 0)
+              grid += `<text text-anchor="middle" x="${x(i)}" y="${h - 16}">${i + 1}</text>`;
+            if (!s.Prompt) {
+              move = true;
+              return;
+            }
+            const a = x(i),
+              b = y(s.Prompt),
+              alert = spikes.has(s.ID),
+              picked = chosen === s.ID;
+            path += (move ? "M" : "L") + a + " " + b;
+            move = false;
+            if (!picked && !alert && i % stride && i !== g.models.length - 1) return;
+            const caption = "Call " + (i + 1) + " · " + num(s.Prompt) + " input tokens";
+            dots += `<g class="point" role="button" tabindex="0" aria-label="${caption}" data-call="${s.ID}"><title>${caption}</title>
+ ${picked ? '<path stroke="var(--muted)" stroke-dasharray="4 4" d="M' + a + " " + b + "V" + y1 + '"/>' : ""}
+ <circle cx="${a}" cy="${b}" r="${picked ? 7 : alert ? 6 : Math.max(2, Math.min(4, (x1 - x0) / g.models.length / 3))}" stroke="${picked ? "var(--ink)" : "var(--paper)"}" stroke-width="1.5" fill="${alert ? "var(--bad)" : "var(--accent)"}"/></g>`;
+          });
+          plot.innerHTML = `<svg class="chart" viewBox="0 0 ${w} ${h}" aria-label="Input tokens by call number">${grid}<path d="${path}" stroke="var(--accent)" fill="none" stroke-width="2.6"/>${dots}</svg>`;
+          const pick = (e) => {
+            const node = e.target.closest("[data-call]");
+            let id = node ? +node.dataset.call : null;
+            if (!id && stride > 1 && e.type === "click") {
+              const pos = (e.clientX - plot.getBoundingClientRect().left - x0) / (x1 - x0);
+              const point = g.models[Math.round(pos * (g.models.length - 1))];
+              if (point?.Prompt) id = point.ID;
+            }
+            if (!id) return;
+            current = g;
+            chosen = id;
+            if (e.type === "click" && spikes.has(chosen)) {
+              drawChart();
+              $("chosen").scrollIntoView({ block: "start" });
+              return;
+            }
+            drawChart();
+            if (e.type === "keydown") plot.querySelector('[data-call="' + chosen + '"]')?.focus();
+          };
+          plot.onclick = pick;
+          plot.onkeydown = (e) => {
+            if (e.key === "Enter" || e.key === " ") {
+              e.preventDefault();
+              pick(e);
+            }
+          };
+        }
+        observe(panel, () => {
+          if (activeView === "runs") paintRuns();
+          if (activeView === "context" && panel.querySelector(".chartBox,#plot")?.clientWidth) drawChart();
+        });
+
+        show(location.hash === "#concurrency" && index === -1 ? "concurrency" : location.hash === "#flow" && index === -1 && initial === "timeline" ? "graph" : initial);
+        if (location.hash === "#context") show("context");
+        if (location.hash === "#spike" && allAlerts.length) inspectSpike(allAlerts[0].point.s.ID);
+        function splitter(key, variable, size, limits, sign = 1) {
+          const grip = $(key + "Grip"),
+            vertical = grip.classList.contains("horizontal");
+          const coord = vertical ? "clientY" : "clientX";
+          let drag = null;
+          function sync() {
+            const [min, max] = limits();
+            grip.setAttribute("aria-valuemin", Math.round(min));
+            grip.setAttribute("aria-valuemax", Math.round(max));
+            grip.setAttribute("aria-valuenow", Math.round(size()));
+          }
+          function resize(px) {
+            const [min, max] = limits();
+            layout.style.setProperty(variable, Math.round(Math.max(min, Math.min(px, max))) + "px");
+            sync();
+          }
+          function reset() {
+            layout.style.removeProperty(variable);
+            sync();
+          }
+          grip.onpointerdown = (e) => {
+            if (e.button !== 0 || drag) return;
+            grip.setPointerCapture(e.pointerId);
+            drag = { id: e.pointerId, start: e[coord], size: size() };
+            grip.classList.add("dragging");
+          };
+          grip.onpointermove = (e) => {
+            if (drag?.id === e.pointerId) resize(drag.size + sign * (e[coord] - drag.start));
+          };
+          grip.onlostpointercapture = () => {
+            drag = null;
+            grip.classList.remove("dragging");
+          };
+          grip.ondblclick = reset;
+          grip.onkeydown = (e) => {
+            const keys = vertical ? ["ArrowUp", "ArrowDown"] : ["ArrowLeft", "ArrowRight"];
+            if (e.key === "Enter") reset();
+            else if (keys.includes(e.key))
+              resize(size() + sign * (keys.indexOf(e.key) ? 1 : -1) * (e.shiftKey ? 50 : 10));
+            else return;
+            e.preventDefault();
+          };
+          observe(grip, sync);
+          sync();
+        }
+        splitter(
+          "panel",
+          "--panel",
+          () => $("aside").offsetWidth,
+          () => [300, layout.clientWidth * 0.48],
+          -1,
+        );
+        const column = $("treeGrip").parentElement;
+        splitter(
+          "tree",
+          "--tree",
+          () => column.offsetWidth,
+          () => [155, column.parentElement.clientWidth - 308],
+        );
+        for (const key of ["rows", "payload"]) {
+          splitter(
+            key,
+            "--" + key + "Height",
+            () => $(key)?.offsetHeight ?? 0,
+            () => [110, Math.max(1200, innerHeight * 2)],
+          );
+        }
+      }
+      mount(-1, runs.length ? "runs" : "timeline");
+    </script>
+  </body>
+</html>
