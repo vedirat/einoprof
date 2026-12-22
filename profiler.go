@@ -46,6 +46,7 @@ type span struct {
 	Kind, Name, Type, CallID   string
 	Start, End                 float64
 	Input, Output              json.RawMessage
+	History                    int `json:",omitempty"`
 	Error                      string
 	Prompt, Completion, Tokens int
 	Cached                     int `json:",omitempty"`
@@ -69,6 +70,7 @@ type Profiler struct {
 	pending sync.WaitGroup
 	start   time.Time
 	spans   []*span
+	store   historyStore
 }
 
 // Start creates a recorder. Pass it to adk.WithCallbacks.
@@ -135,10 +137,14 @@ func (p *Profiler) OnStart(ctx context.Context, i *cb.RunInfo, v cb.CallbackInpu
 		}
 	case "ChatModel":
 		if m := model.ConvCallbackInput(v); m != nil {
-			v = m.Messages
 			if m.Config != nil && m.Config.Model != "" {
 				s.Name = m.Config.Model
 			}
+			if len(m.Messages) > 0 {
+				p.recordMessages(s, m.Messages)
+				return context.WithValue(ctx, p, s)
+			}
+			v = m.Messages
 		}
 	case "Tool":
 		s.CallID = compose.GetToolCallID(ctx)
@@ -382,7 +388,7 @@ func (p *Profiler) render() ([]byte, error) {
 	if len(p.spans) == 0 {
 		return nil, errors.New("einoprof: no agent, model or tool calls recorded")
 	}
-	return renderHTML(report{Started: p.start, Spans: p.spans})
+	return renderHTML(report{Started: p.start, Spans: p.spans, history: p.store.history})
 }
 
 func renderHTML(r report) ([]byte, error) {

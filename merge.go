@@ -21,11 +21,13 @@ type runInfo struct {
 	First, Count int
 }
 type fragment struct {
+	history
 	Version int
 	Run     runInfo
 	Spans   []*span
 }
 type report struct {
+	history
 	Started time.Time
 	Spans   []*span
 	Runs    []runInfo `json:",omitempty"`
@@ -50,7 +52,7 @@ func (p *Profiler) SaveJSON() (string, error) {
 	}
 	meta := runInfo{RunID: p.runID, Name: p.config.RunName, Started: p.start}
 	path := filepath.Join(p.config.Dir, p.start.Format("2006-01-02_15-04-05")+"-"+p.runID+fragmentSuffix)
-	b, err := json.Marshal(fragment{Version: 1, Run: meta, Spans: p.spans})
+	b, err := json.Marshal(fragment{Version: 2, Run: meta, Spans: p.spans, history: p.store.history})
 	if err != nil {
 		return "", err
 	}
@@ -124,7 +126,7 @@ func collect(dir string) (report, error) {
 		if err = json.Unmarshal(b, &f); err != nil {
 			return r, fmt.Errorf("%s: %w", path, err)
 		}
-		if f.Version != 1 || f.Run.RunID == "" || f.Run.Started.IsZero() || len(f.Spans) == 0 {
+		if (f.Version != 1 && f.Version != 2) || f.Run.RunID == "" || f.Run.Started.IsZero() || len(f.Spans) == 0 {
 			return r, fmt.Errorf("%s: invalid or unsupported trace", path)
 		}
 		if seen[f.Run.RunID] {
@@ -135,6 +137,9 @@ func collect(dir string) (report, error) {
 			if s == nil || s.ID != i+1 || s.Parent < 0 || s.Parent >= s.ID || s.Start < 0 || (s.End != 0 && s.End < s.Start) || (s.Kind != "Agent" && s.Kind != "ChatModel" && s.Kind != "Tool") {
 				return r, fmt.Errorf("%s: invalid span %d", path, i+1)
 			}
+		}
+		if err := f.validateHistory(); err != nil {
+			return r, fmt.Errorf("%s: %w", path, err)
 		}
 		runs = append(runs, f)
 	}
@@ -155,6 +160,7 @@ func collect(dir string) (report, error) {
 	}
 	r.Session = filepath.Base(abs)
 	for _, f := range runs {
+		r.appendHistory(f)
 		m := f.Run
 		base := len(r.Spans)
 		m.First, m.Count = base+1, len(f.Spans)

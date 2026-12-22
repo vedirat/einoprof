@@ -2,7 +2,13 @@
 
 Eino Profiler records Go agents built with Eino ADK. Open a standalone HTML report to inspect agent, model, and tool calls, track context growth, and see concurrent requests and token usage.
 
-![Call timeline and details for the selected event](examples/screenshots/timeline.png)
+![TripPlanner timeline showing flight and hotel results and the assistant’s final answer](examples/screenshots/timeline.png)
+
+## Inspect a model call
+
+Download the [TripPlanner report](examples/reports/trace.html) and open it in a browser. Select call **#17** in **Timeline** to see how the assistant combined the flight and hotel quotes. **Details** shows the latest input and the model’s response. When several tools return results together, each gets its own card.
+
+Select **Earlier messages** and scroll up to read the preceding messages. Each click adds up to five messages above your current position. Try the [long trace](examples/reports/long-trace.html) to explore a longer conversation. The **JSON** tab shows the complete input and output for the selected call.
 
 ## Install
 
@@ -53,8 +59,21 @@ go run github.com/vedirat/einoprof/cmd/einoprof@latest merge -o session.html ./r
 
 If you already have the CLI on your `PATH`, use `einoprof merge -o session.html ./reports`. Omit `-o session.html` to use the default filename, `report.html`.
 
-Open `reports/session.html` and select **All runs** for session totals or choose an individual run. **Concurrency** shows how many model calls overlapped. **Input** already includes **Cached** tokens.
+Open `reports/session.html` or the [example session](examples/reports/session.html) and select **All runs** for session totals or choose an individual run. **Concurrency** shows how many model calls overlapped. **Input** already includes **Cached** tokens.
 
 ![Concurrent model requests and the calls active at the first peak](examples/screenshots/concurrency.png)
+
+## Trace storage and export
+
+HTML reports and version 2 JSON fragments store identical model input messages and shared conversation prefixes once per run. Each call retains the exact context it received, even if a later call replaces earlier messages with a summary.
+
+The merge command reads both version 1 and version 2 fragments. The **JSON** button in the report header exports the full input for each call, so the download can be larger than the saved trace.
+
+<details>
+<summary>Reading version 2 fragments programmatically</summary>
+
+If a span has a `History` ID, start at `Nodes[History - 1]`. Read each node’s message from `Messages[node.Message - 1]` and follow `Prev` until it reaches zero. Reverse the collected messages to restore chronological order. For spans without `History`, read `Input` directly.
+
+</details>
 
 **Review HTML and JSON files before sharing them.** They contain unredacted prompts, responses, and tool arguments.

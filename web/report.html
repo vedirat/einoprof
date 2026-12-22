@@ -685,7 +685,8 @@
       max-height: var(--rowsHeight, max(380px, calc(100vh - 183px)));
     }
     #payload {
-      height: var(--payloadHeight, auto);
+      height: var(--payloadHeight, var(--historyHeight, auto));
+      overflow-anchor: none;
       max-height: var(--payloadHeight, max(320px, calc(100vh - 326px)));
     }
     @media (max-width: 1080px) {
@@ -1703,6 +1704,85 @@
     #payload {
       padding: 10px 15px;
     }
+    #payload .message {
+      --role: var(--muted);
+      margin: 5px 0 14px;
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      overflow: hidden;
+      overflow-wrap: anywhere;
+      background: var(--paper);
+    }
+    #payload .request { --role: var(--accent); }
+    #payload .reply { --role: var(--code); }
+    #payload .result { --role: var(--good); }
+    .message .roleName {
+      display: flex;
+      align-items: baseline;
+      gap: 8px;
+      padding: 7px 11px;
+      font-size: 12px;
+      background: color-mix(in srgb, var(--role) 8%, var(--paper));
+    }
+    .message .roleName b {
+      color: var(--role);
+      text-transform: capitalize;
+    }
+    .message .roleName b::before {
+      content: "";
+      display: inline-block;
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: currentColor;
+      margin-right: 7px;
+    }
+    .message .prose, .message > small {
+      display: block;
+      padding: 10px 12px;
+      font-size: 13px;
+      line-height: 1.6;
+      white-space: pre-wrap;
+    }
+    .message pre {
+      margin: 0;
+      border: none;
+    }
+    .invocation {
+      padding: 9px 12px;
+      font: 12px monospace;
+      border-top: 1px solid var(--line);
+    }
+    .invocation b {
+      font: 500 12px Inter, sans-serif;
+      color: var(--good);
+      margin-right: 5px;
+    }
+    #payload summary {
+      cursor: pointer;
+      padding: 9px 11px;
+      font-size: 12px;
+      color: var(--muted);
+    }
+    #payload summary:hover { color: var(--accent); }
+    #history {
+      background: var(--bg);
+      border-radius: 6px;
+      margin-bottom: 8px;
+    }
+    #history button {
+      width: 100%;
+      border: 0;
+      background: transparent;
+      color: var(--muted);
+      font-size: 12px;
+      justify-content: center;
+    }
+    #history button:hover {
+      background: var(--soft);
+      color: var(--accent);
+    }
+    #history button[hidden] { display: none; }
     #payload > .flex b {
       color: var(--muted);
       font-size: 12px;
@@ -2002,6 +2082,32 @@
         source = JSON.parse($("data").textContent),
         runs = source.Runs || [],
         pristine = $("app").cloneNode(true);
+      // Keep compact histories in memory. Only build an array of message
+      // references when a view or the full JSON export reads a span's Input.
+      function attachInputs(trace) {
+        const { Messages, Nodes } = trace;
+        if (!Nodes) return;
+        delete trace.Nodes;
+        delete trace.Messages;
+        for (const span of trace.Spans) {
+          const head = span.History;
+          if (!head) continue;
+          delete span.History;
+          Object.defineProperty(span, "Input", {
+            enumerable: true,
+            get() {
+              const input = [];
+              for (let id = head; id; ) {
+                const node = Nodes[id - 1];
+                input.push(Messages[node.Message - 1]);
+                id = node.Prev;
+              }
+              return input.reverse();
+            },
+          });
+        }
+      }
+      attachInputs(source);
       const observers = [];
       function observe(el, fn) {
         const observer = new ResizeObserver(fn);
@@ -2018,13 +2124,16 @@
           ? {
               Started: run.Started,
               RunID: run.RunID,
-              Spans: source.Spans.slice(run.First - 1, run.First - 1 + run.Count).map((s) => ({
-                ...s,
-                ID: s.ID - run.First + 1,
-                Parent: s.Parent ? s.Parent - run.First + 1 : 0,
-                Start: s.Start - run.Offset,
-                End: s.End ? s.End - run.Offset : 0,
-              })),
+              Spans: source.Spans.slice(run.First - 1, run.First - 1 + run.Count).map((s) => {
+                // Preserve lazy Input accessors when switching runs.
+                const local = Object.defineProperties({}, Object.getOwnPropertyDescriptors(s));
+                return Object.assign(local, {
+                  ID: s.ID - run.First + 1,
+                  Parent: s.Parent ? s.Parent - run.First + 1 : 0,
+                  Start: s.Start - run.Offset,
+                  End: s.End ? s.End - run.Offset : 0,
+                });
+              }),
             }
           : source;
         const all = data.Spans,
@@ -2565,6 +2674,86 @@
             )
             .join("");
         }
+        function currentInput(input) {
+          if (!Array.isArray(input) || !input.length || !input.at(-1)?.role) return { visible: input };
+          let start = input.length - 1;
+          // Parallel tools return a batch of results for one model step.
+          if (input[start].role === "tool")
+            while (start && input[start - 1]?.role === "tool") start--;
+          return { visible: input.slice(start), hidden: start };
+        }
+        function messageCards(value, fallback) {
+          const block = (v) => {
+            if (typeof v === "string") {
+              if (!/^[\s]*[\[{]/.test(v)) return '<div class="prose">' + esc(v) + "</div>";
+              try {
+                v = JSON.parse(v);
+              } catch {
+                return '<div class="prose">' + esc(v) + "</div>";
+              }
+            }
+            return "<pre>" + syntax(v) + "</pre>";
+          };
+          const messages = Array.isArray(value) && value.length && value.every((m) => m?.role)
+            ? value : [value];
+          return messages.map((m) => {
+            const role = m?.role || fallback;
+            const tone = role === "assistant" ? "reply" : role === "user" ? "request" : role === "tool" ? "result" : "";
+            const title = m?.tool_name || m?.name;
+            let body = "";
+            if (m?.reasoning_content)
+              body += "<details><summary>Reasoning</summary>" + block(m.reasoning_content) + "</details>";
+            const content = m?.multi_content ?? m?.user_input_multi_content ?? m?.assistant_output_multi_content ?? m?.content;
+            if (Array.isArray(content))
+              body += content.map((part) => block(part?.text ?? part)).join("");
+            else if (content != null && content !== "") body += block(content);
+            if (Array.isArray(m?.tool_calls))
+              for (const call of m.tool_calls) {
+                const fn = call?.function;
+                body += '<div class="invocation"><b>Tool call</b> ' + esc(fn?.name || "") + "</div>" +
+                  block(fn?.arguments ?? call);
+              }
+            if (!body) body = m?.role && content === "" ? '<small>Empty message</small>' : block(m);
+            return '<div class="message ' + tone + '"><div class="roleName"><b>' + esc(role) + "</b>" +
+              (title ? "<span>" + esc(title) + "</span>" : "") + "</div>" + body + "</div>";
+          }).join("");
+        }
+        function bindHistory(input, hidden) {
+          const payload = $("payload"), past = $("pastMessages"),
+            toggle = $("toggleHistory"), older = $("older");
+          let remaining = hidden;
+          function prepend() {
+            // Preserve the position of the first previously visible item,
+            // even for tool results taller than the entire inspector.
+            const anchor = past.firstElementChild || toggle;
+            const top = anchor.getBoundingClientRect().top;
+            const start = Math.max(0, remaining - 5);
+            past.insertAdjacentHTML("afterbegin", messageCards(input.slice(start, remaining), "message"));
+            remaining = start;
+            older.hidden = !remaining;
+            older.textContent = "Earlier messages · " + remaining;
+            const shown = hidden - remaining;
+            toggle.textContent = "↑ " + shown + (shown === 1 ? " message" : " messages") + " above · Collapse";
+            toggle.setAttribute("aria-expanded", "true");
+            payload.scrollTop += anchor.getBoundingClientRect().top - top;
+          }
+          older.onclick = prepend;
+          toggle.onclick = () => {
+            if (remaining === hidden) {
+              // Short conversations otherwise grow the panel instead of scrolling.
+              payload.style.setProperty("--historyHeight", payload.getBoundingClientRect().height + "px");
+              prepend();
+              return;
+            }
+            past.replaceChildren();
+            remaining = hidden;
+            older.hidden = true;
+            toggle.textContent = "Earlier messages · " + hidden;
+            toggle.setAttribute("aria-expanded", "false");
+            payload.style.removeProperty("--historyHeight");
+            payload.scrollTop = 0;
+          };
+        }
         function details() {
           const s = selected,
             path = [];
@@ -2592,13 +2781,16 @@
               ["Cached input", num(cachedOf(s))],
               ["Output", num(s.Completion)],
             );
+          const chat = !tab && s.Kind === "ChatModel";
+          const input = tab ? null : s.Input;
+          const { visible, hidden } = chat ? currentInput(input) : { visible: input };
           const panels = tab
             ? [["JSON", s]]
             : [
                 ...(s.Error ? [["Error", s.Error]] : []),
-                [s.Kind === "Tool" ? "Arguments" : "Input", s.Input],
+                [s.Kind === "Tool" ? "Arguments" : "Input", visible],
                 ["Output", s.Output],
-              ];
+              ].filter(([, v]) => !chat || v != null);
           $("inspector").innerHTML =
             '<div class="details"><div class="flex">' +
             badge(s.Kind) +
@@ -2624,6 +2816,11 @@
               .map((t, i) => '<button class="' + (tab === i ? "active" : "") + '">' + t + "</button>")
               .join("") +
             '</div><div id="payload">' +
+            (hidden ? `<div id="history">
+              <button id="older" hidden></button>
+              <div id="pastMessages"></div>
+              <button id="toggleHistory" aria-expanded="false" aria-controls="pastMessages">Earlier messages · ${hidden}</button>
+            </div>` : "") +
             panels
               .map(
                 ([t, v], i) =>
@@ -2635,12 +2832,14 @@
                   i +
                   '">' +
                   icon("copy") +
-                  "</button></div><pre>" +
-                  syntax(v) +
-                  "</pre>",
+                  "</button></div>" +
+                  (chat && t !== "Error"
+                    ? messageCards(v, t === "Output" ? "assistant" : "user")
+                    : "<pre>" + syntax(v) + "</pre>"),
               )
               .join("") +
             "</div>";
+          if (hidden) bindHistory(input, hidden);
           if ($("focus")) $("focus").onclick = () => scope(s.ID);
           document.querySelectorAll(".tabs button").forEach(
             (b, i) =>

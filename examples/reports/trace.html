@@ -685,7 +685,8 @@
       max-height: var(--rowsHeight, max(380px, calc(100vh - 183px)));
     }
     #payload {
-      height: var(--payloadHeight, auto);
+      height: var(--payloadHeight, var(--historyHeight, auto));
+      overflow-anchor: none;
       max-height: var(--payloadHeight, max(320px, calc(100vh - 326px)));
     }
     @media (max-width: 1080px) {
@@ -1703,6 +1704,85 @@
     #payload {
       padding: 10px 15px;
     }
+    #payload .message {
+      --role: var(--muted);
+      margin: 5px 0 14px;
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      overflow: hidden;
+      overflow-wrap: anywhere;
+      background: var(--paper);
+    }
+    #payload .request { --role: var(--accent); }
+    #payload .reply { --role: var(--code); }
+    #payload .result { --role: var(--good); }
+    .message .roleName {
+      display: flex;
+      align-items: baseline;
+      gap: 8px;
+      padding: 7px 11px;
+      font-size: 12px;
+      background: color-mix(in srgb, var(--role) 8%, var(--paper));
+    }
+    .message .roleName b {
+      color: var(--role);
+      text-transform: capitalize;
+    }
+    .message .roleName b::before {
+      content: "";
+      display: inline-block;
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: currentColor;
+      margin-right: 7px;
+    }
+    .message .prose, .message > small {
+      display: block;
+      padding: 10px 12px;
+      font-size: 13px;
+      line-height: 1.6;
+      white-space: pre-wrap;
+    }
+    .message pre {
+      margin: 0;
+      border: none;
+    }
+    .invocation {
+      padding: 9px 12px;
+      font: 12px monospace;
+      border-top: 1px solid var(--line);
+    }
+    .invocation b {
+      font: 500 12px Inter, sans-serif;
+      color: var(--good);
+      margin-right: 5px;
+    }
+    #payload summary {
+      cursor: pointer;
+      padding: 9px 11px;
+      font-size: 12px;
+      color: var(--muted);
+    }
+    #payload summary:hover { color: var(--accent); }
+    #history {
+      background: var(--bg);
+      border-radius: 6px;
+      margin-bottom: 8px;
+    }
+    #history button {
+      width: 100%;
+      border: 0;
+      background: transparent;
+      color: var(--muted);
+      font-size: 12px;
+      justify-content: center;
+    }
+    #history button:hover {
+      background: var(--soft);
+      color: var(--accent);
+    }
+    #history button[hidden] { display: none; }
     #payload > .flex b {
       color: var(--muted);
       font-size: 12px;
@@ -1995,13 +2075,39 @@
       <div id="toast" hidden></div>
     </div>
     <script type="application/json" id="data">
-      {"Started":"2026-12-21T11:49:33.488701632Z","Spans":[{"ID":1,"Parent":0,"Kind":"Agent","Name":"TripPlanner","Type":"ChatModel","CallID":"","Start":0.000083,"End":2645.020918,"Input":[{"role":"user","content":"Find the cheaper date for a night in Lisbon, May 12 or 13, 2027."}],"Output":{"role":"assistant","content":"May 13 is the better deal. Flight €145 and hotel €100, total €245.","response_meta":{"usage":{"prompt_tokens":176,"prompt_token_details":{"cached_tokens":64,"cache_write_tokens":0},"completion_tokens":48,"total_tokens":224,"completion_token_details":{}}},"extra":{"_eino_msg_id":"5cbb97c8-ede5-4a9b-8d89-df597b193688"}},"Error":"","Prompt":0,"Completion":0,"Tokens":0},{"ID":2,"Parent":1,"Kind":"ChatModel","Name":"ChatModel","Type":"MockModel","CallID":"","Start":0.337667,"End":361.359542,"Input":[{"role":"user","content":"Find the cheaper date for a night in Lisbon, May 12 or 13, 2027."}],"Output":{"role":"assistant","content":"","tool_calls":[{"id":"a1","type":"function","function":{"name":"FlightAgent","arguments":"{\"request\":\"Compare flights to Lisbon on May 12 and 13.\"}"}},{"id":"a2","type":"function","function":{"name":"HotelAgent","arguments":"{\"request\":\"Compare rooms in Lisbon on May 12 and 13.\"}"}}],"response_meta":{"usage":{"prompt_tokens":112,"prompt_token_details":{"cached_tokens":0,"cache_write_tokens":0},"completion_tokens":48,"total_tokens":160,"completion_token_details":{}}}},"Error":"","Prompt":112,"Completion":48,"Tokens":160},{"ID":3,"Parent":1,"Kind":"Tool","Name":"FlightAgent","Type":"typedAgentTool[*github.com/cloudwego/eino/schema.Message]","CallID":"a1","Start":361.669709,"End":2203.898751,"Input":{"request":"Compare flights to Lisbon on May 12 and 13."},"Output":"May 13 · €145","Error":"","Prompt":0,"Completion":0,"Tokens":0},{"ID":4,"Parent":3,"Kind":"Agent","Name":"FlightAgent","Type":"ChatModel","CallID":"","Start":361.693042,"End":2204.001459,"Input":[{"role":"user","content":"Compare flights to Lisbon on May 12 and 13."}],"Output":{"role":"assistant","content":"May 13 · €145","response_meta":{"usage":{"prompt_tokens":240,"prompt_token_details":{"cached_tokens":128,"cache_write_tokens":0},"completion_tokens":48,"total_tokens":288,"completion_token_details":{}}},"extra":{"_eino_msg_id":"fab4fd84-d68f-428a-be51-9f7104c31647"}},"Error":"","Prompt":0,"Completion":0,"Tokens":0},{"ID":5,"Parent":1,"Kind":"Tool","Name":"HotelAgent","Type":"typedAgentTool[*github.com/cloudwego/eino/schema.Message]","CallID":"a2","Start":361.729459,"End":1737.983584,"Input":{"request":"Compare rooms in Lisbon on May 12 and 13."},"Output":"May 13 · €100","Error":"","Prompt":0,"Completion":0,"Tokens":0},{"ID":6,"Parent":5,"Kind":"Agent","Name":"HotelAgent","Type":"ChatModel","CallID":"","Start":361.747334,"End":1738.013501,"Input":[{"role":"user","content":"Compare rooms in Lisbon on May 12 and 13."}],"Output":{"role":"assistant","content":"May 13 · €100","response_meta":{"usage":{"prompt_tokens":240,"prompt_token_details":{"cached_tokens":128,"cache_write_tokens":0},"completion_tokens":48,"total_tokens":288,"completion_token_details":{}}},"extra":{"_eino_msg_id":"9a1869a1-df98-472f-b545-982ae191134e"}},"Error":"","Prompt":0,"Completion":0,"Tokens":0},{"ID":7,"Parent":4,"Kind":"ChatModel","Name":"ChatModel","Type":"MockModel","CallID":"","Start":361.912834,"End":610.1105,"Input":[{"role":"user","content":"Compare flights to Lisbon on May 12 and 13."}],"Output":{"role":"assistant","content":"","tool_calls":[{"id":"f1","type":"function","function":{"name":"search_flights","arguments":"{\"city\":\"Lisbon\",\"date\":\"2027-05-12\"}"}}],"response_meta":{"usage":{"prompt_tokens":112,"prompt_token_details":{"cached_tokens":0,"cache_write_tokens":0},"completion_tokens":48,"total_tokens":160,"completion_token_details":{}}}},"Error":"","Prompt":112,"Completion":48,"Tokens":160},{"ID":8,"Parent":6,"Kind":"ChatModel","Name":"ChatModel","Type":"MockModel","CallID":"","Start":361.947459,"End":547.24475,"Input":[{"role":"user","content":"Compare rooms in Lisbon on May 12 and 13."}],"Output":{"role":"assistant","content":"","tool_calls":[{"id":"h1","type":"function","function":{"name":"search_hotels","arguments":"{\"city\":\"Lisbon\",\"date\":\"2027-05-12\"}"}}],"response_meta":{"usage":{"prompt_tokens":112,"prompt_token_details":{"cached_tokens":0,"cache_write_tokens":0},"completion_tokens":48,"total_tokens":160,"completion_token_details":{}}}},"Error":"","Prompt":112,"Completion":48,"Tokens":160},{"ID":9,"Parent":6,"Kind":"Tool","Name":"search_hotels","Type":"SearchHotels","CallID":"h1","Start":547.31925,"End":832.955417,"Input":{"city":"Lisbon","date":"2027-05-12"},"Output":{"available":true,"city":"Lisbon","currency":"EUR","date":"2027-05-12","price":125},"Error":"","Prompt":0,"Completion":0,"Tokens":0},{"ID":10,"Parent":4,"Kind":"Tool","Name":"search_flights","Type":"SearchFlights","CallID":"f1","Start":610.183167,"End":1034.092792,"Input":{"city":"Lisbon","date":"2027-05-12"},"Output":{"available":true,"city":"Lisbon","currency":"EUR","date":"2027-05-12","price":210},"Error":"","Prompt":0,"Completion":0,"Tokens":0},{"ID":11,"Parent":6,"Kind":"ChatModel","Name":"ChatModel","Type":"MockModel","CallID":"","Start":833.038917,"End":1098.603001,"Input":[{"role":"user","content":"Compare rooms in Lisbon on May 12 and 13."},{"role":"assistant","content":"","tool_calls":[{"id":"h1","type":"function","function":{"name":"search_hotels","arguments":"{\"city\":\"Lisbon\",\"date\":\"2027-05-12\"}"}}],"response_meta":{"usage":{"prompt_tokens":112,"prompt_token_details":{"cached_tokens":0,"cache_write_tokens":0},"completion_tokens":48,"total_tokens":160,"completion_token_details":{}}},"extra":{"_eino_msg_id":"09d5d7b9-8ba8-4e2a-b0a0-50b342329a70"}},{"role":"tool","content":"{\"available\":true,\"city\":\"Lisbon\",\"currency\":\"EUR\",\"date\":\"2027-05-12\",\"price\":125}","tool_call_id":"h1","tool_name":"search_hotels","extra":{"_eino_msg_id":"d6702112-b8a0-4db3-a6aa-97b1387367e4"}}],"Output":{"role":"assistant","content":"","tool_calls":[{"id":"h2","type":"function","function":{"name":"search_hotels","arguments":"{\"city\":\"Lisbon\",\"date\":\"2027-05-13\"}"}}],"response_meta":{"usage":{"prompt_tokens":176,"prompt_token_details":{"cached_tokens":64,"cache_write_tokens":0},"completion_tokens":48,"total_tokens":224,"completion_token_details":{}}}},"Error":"","Prompt":176,"Completion":48,"Tokens":224,"Cached":64},{"ID":12,"Parent":4,"Kind":"ChatModel","Name":"ChatModel","Type":"MockModel","CallID":"","Start":1034.194334,"End":1363.894209,"Input":[{"role":"user","content":"Compare flights to Lisbon on May 12 and 13."},{"role":"assistant","content":"","tool_calls":[{"id":"f1","type":"function","function":{"name":"search_flights","arguments":"{\"city\":\"Lisbon\",\"date\":\"2027-05-12\"}"}}],"response_meta":{"usage":{"prompt_tokens":112,"prompt_token_details":{"cached_tokens":0,"cache_write_tokens":0},"completion_tokens":48,"total_tokens":160,"completion_token_details":{}}},"extra":{"_eino_msg_id":"38bfe760-4ecf-4bbc-9ace-1461186e8abd"}},{"role":"tool","content":"{\"available\":true,\"city\":\"Lisbon\",\"currency\":\"EUR\",\"date\":\"2027-05-12\",\"price\":210}","tool_call_id":"f1","tool_name":"search_flights","extra":{"_eino_msg_id":"bed94fe9-7d10-43f7-a8ba-7e1398a734d4"}}],"Output":{"role":"assistant","content":"","tool_calls":[{"id":"f2","type":"function","function":{"name":"search_flights","arguments":"{\"city\":\"Lisbon\",\"date\":\"2027-05-13\"}"}}],"response_meta":{"usage":{"prompt_tokens":176,"prompt_token_details":{"cached_tokens":64,"cache_write_tokens":0},"completion_tokens":48,"total_tokens":224,"completion_token_details":{}}}},"Error":"","Prompt":176,"Completion":48,"Tokens":224,"Cached":64},{"ID":13,"Parent":6,"Kind":"Tool","Name":"search_hotels","Type":"SearchHotels","CallID":"h2","Start":1098.674542,"End":1392.749167,"Input":{"city":"Lisbon","date":"2027-05-13"},"Output":{"available":true,"city":"Lisbon","currency":"EUR","date":"2027-05-13","price":100},"Error":"","Prompt":0,"Completion":0,"Tokens":0},{"ID":14,"Parent":4,"Kind":"Tool","Name":"search_flights","Type":"SearchFlights","CallID":"f2","Start":1363.948709,"End":1793.594084,"Input":{"city":"Lisbon","date":"2027-05-13"},"Output":{"available":true,"city":"Lisbon","currency":"EUR","date":"2027-05-13","price":145},"Error":"","Prompt":0,"Completion":0,"Tokens":0},{"ID":15,"Parent":6,"Kind":"ChatModel","Name":"ChatModel","Type":"MockModel","CallID":"","Start":1392.790084,"End":1737.900918,"Input":[{"role":"user","content":"Compare rooms in Lisbon on May 12 and 13."},{"role":"assistant","content":"","tool_calls":[{"id":"h1","type":"function","function":{"name":"search_hotels","arguments":"{\"city\":\"Lisbon\",\"date\":\"2027-05-12\"}"}}],"response_meta":{"usage":{"prompt_tokens":112,"prompt_token_details":{"cached_tokens":0,"cache_write_tokens":0},"completion_tokens":48,"total_tokens":160,"completion_token_details":{}}},"extra":{"_eino_msg_id":"09d5d7b9-8ba8-4e2a-b0a0-50b342329a70"}},{"role":"tool","content":"{\"available\":true,\"city\":\"Lisbon\",\"currency\":\"EUR\",\"date\":\"2027-05-12\",\"price\":125}","tool_call_id":"h1","tool_name":"search_hotels","extra":{"_eino_msg_id":"d6702112-b8a0-4db3-a6aa-97b1387367e4"}},{"role":"assistant","content":"","tool_calls":[{"id":"h2","type":"function","function":{"name":"search_hotels","arguments":"{\"city\":\"Lisbon\",\"date\":\"2027-05-13\"}"}}],"response_meta":{"usage":{"prompt_tokens":176,"prompt_token_details":{"cached_tokens":64,"cache_write_tokens":0},"completion_tokens":48,"total_tokens":224,"completion_token_details":{}}},"extra":{"_eino_msg_id":"b9635101-803f-4948-89af-08ad300f853a"}},{"role":"tool","content":"{\"available\":true,\"city\":\"Lisbon\",\"currency\":\"EUR\",\"date\":\"2027-05-13\",\"price\":100}","tool_call_id":"h2","tool_name":"search_hotels","extra":{"_eino_msg_id":"daf68a86-61f3-4032-8fe0-53731496361d"}}],"Output":{"role":"assistant","content":"May 13 · €100","response_meta":{"usage":{"prompt_tokens":240,"prompt_token_details":{"cached_tokens":128,"cache_write_tokens":0},"completion_tokens":48,"total_tokens":288,"completion_token_details":{}}}},"Error":"","Prompt":240,"Completion":48,"Tokens":288,"Cached":128},{"ID":16,"Parent":4,"Kind":"ChatModel","Name":"ChatModel","Type":"MockModel","CallID":"","Start":1793.649168,"End":2203.796293,"Input":[{"role":"user","content":"Compare flights to Lisbon on May 12 and 13."},{"role":"assistant","content":"","tool_calls":[{"id":"f1","type":"function","function":{"name":"search_flights","arguments":"{\"city\":\"Lisbon\",\"date\":\"2027-05-12\"}"}}],"response_meta":{"usage":{"prompt_tokens":112,"prompt_token_details":{"cached_tokens":0,"cache_write_tokens":0},"completion_tokens":48,"total_tokens":160,"completion_token_details":{}}},"extra":{"_eino_msg_id":"38bfe760-4ecf-4bbc-9ace-1461186e8abd"}},{"role":"tool","content":"{\"available\":true,\"city\":\"Lisbon\",\"currency\":\"EUR\",\"date\":\"2027-05-12\",\"price\":210}","tool_call_id":"f1","tool_name":"search_flights","extra":{"_eino_msg_id":"bed94fe9-7d10-43f7-a8ba-7e1398a734d4"}},{"role":"assistant","content":"","tool_calls":[{"id":"f2","type":"function","function":{"name":"search_flights","arguments":"{\"city\":\"Lisbon\",\"date\":\"2027-05-13\"}"}}],"response_meta":{"usage":{"prompt_tokens":176,"prompt_token_details":{"cached_tokens":64,"cache_write_tokens":0},"completion_tokens":48,"total_tokens":224,"completion_token_details":{}}},"extra":{"_eino_msg_id":"7850ff97-eb9a-4547-a596-7e8f4b0d827b"}},{"role":"tool","content":"{\"available\":true,\"city\":\"Lisbon\",\"currency\":\"EUR\",\"date\":\"2027-05-13\",\"price\":145}","tool_call_id":"f2","tool_name":"search_flights","extra":{"_eino_msg_id":"dc7ae37f-c922-4f64-a9c5-b3f30eb949b5"}}],"Output":{"role":"assistant","content":"May 13 · €145","response_meta":{"usage":{"prompt_tokens":240,"prompt_token_details":{"cached_tokens":128,"cache_write_tokens":0},"completion_tokens":48,"total_tokens":288,"completion_token_details":{}}}},"Error":"","Prompt":240,"Completion":48,"Tokens":288,"Cached":128},{"ID":17,"Parent":1,"Kind":"ChatModel","Name":"ChatModel","Type":"MockModel","CallID":"","Start":2203.975459,"End":2644.884543,"Input":[{"role":"user","content":"Find the cheaper date for a night in Lisbon, May 12 or 13, 2027."},{"role":"assistant","content":"","tool_calls":[{"id":"a1","type":"function","function":{"name":"FlightAgent","arguments":"{\"request\":\"Compare flights to Lisbon on May 12 and 13.\"}"}},{"id":"a2","type":"function","function":{"name":"HotelAgent","arguments":"{\"request\":\"Compare rooms in Lisbon on May 12 and 13.\"}"}}],"response_meta":{"usage":{"prompt_tokens":112,"prompt_token_details":{"cached_tokens":0,"cache_write_tokens":0},"completion_tokens":48,"total_tokens":160,"completion_token_details":{}}},"extra":{"_eino_msg_id":"a1295ab6-56d4-4295-a427-5fdf20647fed"}},{"role":"tool","content":"May 13 · €145","tool_call_id":"a1","tool_name":"FlightAgent","extra":{"_eino_msg_id":"f425dc73-cd4f-422f-a653-362495b59739"}},{"role":"tool","content":"May 13 · €100","tool_call_id":"a2","tool_name":"HotelAgent","extra":{"_eino_msg_id":"09828eeb-4918-4cbe-843b-1a6bc72029e2"}}],"Output":{"role":"assistant","content":"May 13 is the better deal. Flight €145 and hotel €100, total €245.","response_meta":{"usage":{"prompt_tokens":176,"prompt_token_details":{"cached_tokens":64,"cache_write_tokens":0},"completion_tokens":48,"total_tokens":224,"completion_token_details":{}}}},"Error":"","Prompt":176,"Completion":48,"Tokens":224,"Cached":64}]}
+      {"Messages":[{"role":"user","content":"Find the cheaper date for a night in Lisbon, May 12 or 13, 2027."},{"role":"user","content":"Compare flights to Lisbon on May 12 and 13."},{"role":"user","content":"Compare rooms in Lisbon on May 12 and 13."},{"role":"assistant","content":"","tool_calls":[{"id":"h1","type":"function","function":{"name":"search_hotels","arguments":"{\"city\":\"Lisbon\",\"date\":\"2027-05-12\"}"}}],"response_meta":{"usage":{"prompt_tokens":112,"prompt_token_details":{"cached_tokens":0,"cache_write_tokens":0},"completion_tokens":48,"total_tokens":160,"completion_token_details":{}}},"extra":{"_eino_msg_id":"09d5d7b9-8ba8-4e2a-b0a0-50b342329a70"}},{"role":"tool","content":"{\"available\":true,\"city\":\"Lisbon\",\"currency\":\"EUR\",\"date\":\"2027-05-12\",\"price\":125}","tool_call_id":"h1","tool_name":"search_hotels","extra":{"_eino_msg_id":"d6702112-b8a0-4db3-a6aa-97b1387367e4"}},{"role":"assistant","content":"","tool_calls":[{"id":"f1","type":"function","function":{"name":"search_flights","arguments":"{\"city\":\"Lisbon\",\"date\":\"2027-05-12\"}"}}],"response_meta":{"usage":{"prompt_tokens":112,"prompt_token_details":{"cached_tokens":0,"cache_write_tokens":0},"completion_tokens":48,"total_tokens":160,"completion_token_details":{}}},"extra":{"_eino_msg_id":"38bfe760-4ecf-4bbc-9ace-1461186e8abd"}},{"role":"tool","content":"{\"available\":true,\"city\":\"Lisbon\",\"currency\":\"EUR\",\"date\":\"2027-05-12\",\"price\":210}","tool_call_id":"f1","tool_name":"search_flights","extra":{"_eino_msg_id":"bed94fe9-7d10-43f7-a8ba-7e1398a734d4"}},{"role":"assistant","content":"","tool_calls":[{"id":"h2","type":"function","function":{"name":"search_hotels","arguments":"{\"city\":\"Lisbon\",\"date\":\"2027-05-13\"}"}}],"response_meta":{"usage":{"prompt_tokens":176,"prompt_token_details":{"cached_tokens":64,"cache_write_tokens":0},"completion_tokens":48,"total_tokens":224,"completion_token_details":{}}},"extra":{"_eino_msg_id":"b9635101-803f-4948-89af-08ad300f853a"}},{"role":"tool","content":"{\"available\":true,\"city\":\"Lisbon\",\"currency\":\"EUR\",\"date\":\"2027-05-13\",\"price\":100}","tool_call_id":"h2","tool_name":"search_hotels","extra":{"_eino_msg_id":"daf68a86-61f3-4032-8fe0-53731496361d"}},{"role":"assistant","content":"","tool_calls":[{"id":"f2","type":"function","function":{"name":"search_flights","arguments":"{\"city\":\"Lisbon\",\"date\":\"2027-05-13\"}"}}],"response_meta":{"usage":{"prompt_tokens":176,"prompt_token_details":{"cached_tokens":64,"cache_write_tokens":0},"completion_tokens":48,"total_tokens":224,"completion_token_details":{}}},"extra":{"_eino_msg_id":"7850ff97-eb9a-4547-a596-7e8f4b0d827b"}},{"role":"tool","content":"{\"available\":true,\"city\":\"Lisbon\",\"currency\":\"EUR\",\"date\":\"2027-05-13\",\"price\":145}","tool_call_id":"f2","tool_name":"search_flights","extra":{"_eino_msg_id":"dc7ae37f-c922-4f64-a9c5-b3f30eb949b5"}},{"role":"assistant","content":"","tool_calls":[{"id":"a1","type":"function","function":{"name":"FlightAgent","arguments":"{\"request\":\"Compare flights to Lisbon on May 12 and 13.\"}"}},{"id":"a2","type":"function","function":{"name":"HotelAgent","arguments":"{\"request\":\"Compare rooms in Lisbon on May 12 and 13.\"}"}}],"response_meta":{"usage":{"prompt_tokens":112,"prompt_token_details":{"cached_tokens":0,"cache_write_tokens":0},"completion_tokens":48,"total_tokens":160,"completion_token_details":{}}},"extra":{"_eino_msg_id":"a1295ab6-56d4-4295-a427-5fdf20647fed"}},{"role":"tool","content":"May 13 · €145","tool_call_id":"a1","tool_name":"FlightAgent","extra":{"_eino_msg_id":"f425dc73-cd4f-422f-a653-362495b59739"}},{"role":"tool","content":"May 13 · €100","tool_call_id":"a2","tool_name":"HotelAgent","extra":{"_eino_msg_id":"09828eeb-4918-4cbe-843b-1a6bc72029e2"}}],"Nodes":[{"Prev":0,"Message":1},{"Prev":0,"Message":2},{"Prev":0,"Message":3},{"Prev":3,"Message":4},{"Prev":4,"Message":5},{"Prev":2,"Message":6},{"Prev":6,"Message":7},{"Prev":5,"Message":8},{"Prev":8,"Message":9},{"Prev":7,"Message":10},{"Prev":10,"Message":11},{"Prev":1,"Message":12},{"Prev":12,"Message":13},{"Prev":13,"Message":14}],"Started":"2026-12-21T11:49:33.488701632Z","Spans":[{"ID":1,"Parent":0,"Kind":"Agent","Name":"TripPlanner","Type":"ChatModel","CallID":"","Start":0.000083,"End":2645.020918,"Input":[{"role":"user","content":"Find the cheaper date for a night in Lisbon, May 12 or 13, 2027."}],"Output":{"role":"assistant","content":"May 13 is the better deal. Flight €145 and hotel €100, total €245.","response_meta":{"usage":{"prompt_tokens":176,"prompt_token_details":{"cached_tokens":64,"cache_write_tokens":0},"completion_tokens":48,"total_tokens":224,"completion_token_details":{}}},"extra":{"_eino_msg_id":"5cbb97c8-ede5-4a9b-8d89-df597b193688"}},"Error":"","Prompt":0,"Completion":0,"Tokens":0},{"ID":2,"Parent":1,"Kind":"ChatModel","Name":"ChatModel","Type":"MockModel","CallID":"","Start":0.337667,"End":361.359542,"Input":null,"Output":{"role":"assistant","content":"","tool_calls":[{"id":"a1","type":"function","function":{"name":"FlightAgent","arguments":"{\"request\":\"Compare flights to Lisbon on May 12 and 13.\"}"}},{"id":"a2","type":"function","function":{"name":"HotelAgent","arguments":"{\"request\":\"Compare rooms in Lisbon on May 12 and 13.\"}"}}],"response_meta":{"usage":{"prompt_tokens":112,"prompt_token_details":{"cached_tokens":0,"cache_write_tokens":0},"completion_tokens":48,"total_tokens":160,"completion_token_details":{}}}},"History":1,"Error":"","Prompt":112,"Completion":48,"Tokens":160},{"ID":3,"Parent":1,"Kind":"Tool","Name":"FlightAgent","Type":"typedAgentTool[*github.com/cloudwego/eino/schema.Message]","CallID":"a1","Start":361.669709,"End":2203.898751,"Input":{"request":"Compare flights to Lisbon on May 12 and 13."},"Output":"May 13 · €145","Error":"","Prompt":0,"Completion":0,"Tokens":0},{"ID":4,"Parent":3,"Kind":"Agent","Name":"FlightAgent","Type":"ChatModel","CallID":"","Start":361.693042,"End":2204.001459,"Input":[{"role":"user","content":"Compare flights to Lisbon on May 12 and 13."}],"Output":{"role":"assistant","content":"May 13 · €145","response_meta":{"usage":{"prompt_tokens":240,"prompt_token_details":{"cached_tokens":128,"cache_write_tokens":0},"completion_tokens":48,"total_tokens":288,"completion_token_details":{}}},"extra":{"_eino_msg_id":"fab4fd84-d68f-428a-be51-9f7104c31647"}},"Error":"","Prompt":0,"Completion":0,"Tokens":0},{"ID":5,"Parent":1,"Kind":"Tool","Name":"HotelAgent","Type":"typedAgentTool[*github.com/cloudwego/eino/schema.Message]","CallID":"a2","Start":361.729459,"End":1737.983584,"Input":{"request":"Compare rooms in Lisbon on May 12 and 13."},"Output":"May 13 · €100","Error":"","Prompt":0,"Completion":0,"Tokens":0},{"ID":6,"Parent":5,"Kind":"Agent","Name":"HotelAgent","Type":"ChatModel","CallID":"","Start":361.747334,"End":1738.013501,"Input":[{"role":"user","content":"Compare rooms in Lisbon on May 12 and 13."}],"Output":{"role":"assistant","content":"May 13 · €100","response_meta":{"usage":{"prompt_tokens":240,"prompt_token_details":{"cached_tokens":128,"cache_write_tokens":0},"completion_tokens":48,"total_tokens":288,"completion_token_details":{}}},"extra":{"_eino_msg_id":"9a1869a1-df98-472f-b545-982ae191134e"}},"Error":"","Prompt":0,"Completion":0,"Tokens":0},{"ID":7,"Parent":4,"Kind":"ChatModel","Name":"ChatModel","Type":"MockModel","CallID":"","Start":361.912834,"End":610.1105,"Input":null,"Output":{"role":"assistant","content":"","tool_calls":[{"id":"f1","type":"function","function":{"name":"search_flights","arguments":"{\"city\":\"Lisbon\",\"date\":\"2027-05-12\"}"}}],"response_meta":{"usage":{"prompt_tokens":112,"prompt_token_details":{"cached_tokens":0,"cache_write_tokens":0},"completion_tokens":48,"total_tokens":160,"completion_token_details":{}}}},"History":2,"Error":"","Prompt":112,"Completion":48,"Tokens":160},{"ID":8,"Parent":6,"Kind":"ChatModel","Name":"ChatModel","Type":"MockModel","CallID":"","Start":361.947459,"End":547.24475,"Input":null,"Output":{"role":"assistant","content":"","tool_calls":[{"id":"h1","type":"function","function":{"name":"search_hotels","arguments":"{\"city\":\"Lisbon\",\"date\":\"2027-05-12\"}"}}],"response_meta":{"usage":{"prompt_tokens":112,"prompt_token_details":{"cached_tokens":0,"cache_write_tokens":0},"completion_tokens":48,"total_tokens":160,"completion_token_details":{}}}},"History":3,"Error":"","Prompt":112,"Completion":48,"Tokens":160},{"ID":9,"Parent":6,"Kind":"Tool","Name":"search_hotels","Type":"SearchHotels","CallID":"h1","Start":547.31925,"End":832.955417,"Input":{"city":"Lisbon","date":"2027-05-12"},"Output":{"available":true,"city":"Lisbon","currency":"EUR","date":"2027-05-12","price":125},"Error":"","Prompt":0,"Completion":0,"Tokens":0},{"ID":10,"Parent":4,"Kind":"Tool","Name":"search_flights","Type":"SearchFlights","CallID":"f1","Start":610.183167,"End":1034.092792,"Input":{"city":"Lisbon","date":"2027-05-12"},"Output":{"available":true,"city":"Lisbon","currency":"EUR","date":"2027-05-12","price":210},"Error":"","Prompt":0,"Completion":0,"Tokens":0},{"ID":11,"Parent":6,"Kind":"ChatModel","Name":"ChatModel","Type":"MockModel","CallID":"","Start":833.038917,"End":1098.603001,"Input":null,"Output":{"role":"assistant","content":"","tool_calls":[{"id":"h2","type":"function","function":{"name":"search_hotels","arguments":"{\"city\":\"Lisbon\",\"date\":\"2027-05-13\"}"}}],"response_meta":{"usage":{"prompt_tokens":176,"prompt_token_details":{"cached_tokens":64,"cache_write_tokens":0},"completion_tokens":48,"total_tokens":224,"completion_token_details":{}}}},"History":5,"Error":"","Prompt":176,"Completion":48,"Tokens":224,"Cached":64},{"ID":12,"Parent":4,"Kind":"ChatModel","Name":"ChatModel","Type":"MockModel","CallID":"","Start":1034.194334,"End":1363.894209,"Input":null,"Output":{"role":"assistant","content":"","tool_calls":[{"id":"f2","type":"function","function":{"name":"search_flights","arguments":"{\"city\":\"Lisbon\",\"date\":\"2027-05-13\"}"}}],"response_meta":{"usage":{"prompt_tokens":176,"prompt_token_details":{"cached_tokens":64,"cache_write_tokens":0},"completion_tokens":48,"total_tokens":224,"completion_token_details":{}}}},"History":7,"Error":"","Prompt":176,"Completion":48,"Tokens":224,"Cached":64},{"ID":13,"Parent":6,"Kind":"Tool","Name":"search_hotels","Type":"SearchHotels","CallID":"h2","Start":1098.674542,"End":1392.749167,"Input":{"city":"Lisbon","date":"2027-05-13"},"Output":{"available":true,"city":"Lisbon","currency":"EUR","date":"2027-05-13","price":100},"Error":"","Prompt":0,"Completion":0,"Tokens":0},{"ID":14,"Parent":4,"Kind":"Tool","Name":"search_flights","Type":"SearchFlights","CallID":"f2","Start":1363.948709,"End":1793.594084,"Input":{"city":"Lisbon","date":"2027-05-13"},"Output":{"available":true,"city":"Lisbon","currency":"EUR","date":"2027-05-13","price":145},"Error":"","Prompt":0,"Completion":0,"Tokens":0},{"ID":15,"Parent":6,"Kind":"ChatModel","Name":"ChatModel","Type":"MockModel","CallID":"","Start":1392.790084,"End":1737.900918,"Input":null,"Output":{"role":"assistant","content":"May 13 · €100","response_meta":{"usage":{"prompt_tokens":240,"prompt_token_details":{"cached_tokens":128,"cache_write_tokens":0},"completion_tokens":48,"total_tokens":288,"completion_token_details":{}}}},"History":9,"Error":"","Prompt":240,"Completion":48,"Tokens":288,"Cached":128},{"ID":16,"Parent":4,"Kind":"ChatModel","Name":"ChatModel","Type":"MockModel","CallID":"","Start":1793.649168,"End":2203.796293,"Input":null,"Output":{"role":"assistant","content":"May 13 · €145","response_meta":{"usage":{"prompt_tokens":240,"prompt_token_details":{"cached_tokens":128,"cache_write_tokens":0},"completion_tokens":48,"total_tokens":288,"completion_token_details":{}}}},"History":11,"Error":"","Prompt":240,"Completion":48,"Tokens":288,"Cached":128},{"ID":17,"Parent":1,"Kind":"ChatModel","Name":"ChatModel","Type":"MockModel","CallID":"","Start":2203.975459,"End":2644.884543,"Input":null,"Output":{"role":"assistant","content":"May 13 is the better deal. Flight €145 and hotel €100, total €245.","response_meta":{"usage":{"prompt_tokens":176,"prompt_token_details":{"cached_tokens":64,"cache_write_tokens":0},"completion_tokens":48,"total_tokens":224,"completion_token_details":{}}}},"History":14,"Error":"","Prompt":176,"Completion":48,"Tokens":224,"Cached":64}]}
     </script>
     <script>
       const $ = (id) => document.getElementById(id),
         source = JSON.parse($("data").textContent),
         runs = source.Runs || [],
         pristine = $("app").cloneNode(true);
+      // Keep compact histories in memory. Only build an array of message
+      // references when a view or the full JSON export reads a span's Input.
+      function attachInputs(trace) {
+        const { Messages, Nodes } = trace;
+        if (!Nodes) return;
+        delete trace.Nodes;
+        delete trace.Messages;
+        for (const span of trace.Spans) {
+          const head = span.History;
+          if (!head) continue;
+          delete span.History;
+          Object.defineProperty(span, "Input", {
+            enumerable: true,
+            get() {
+              const input = [];
+              for (let id = head; id; ) {
+                const node = Nodes[id - 1];
+                input.push(Messages[node.Message - 1]);
+                id = node.Prev;
+              }
+              return input.reverse();
+            },
+          });
+        }
+      }
+      attachInputs(source);
       const observers = [];
       function observe(el, fn) {
         const observer = new ResizeObserver(fn);
@@ -2018,13 +2124,16 @@
           ? {
               Started: run.Started,
               RunID: run.RunID,
-              Spans: source.Spans.slice(run.First - 1, run.First - 1 + run.Count).map((s) => ({
-                ...s,
-                ID: s.ID - run.First + 1,
-                Parent: s.Parent ? s.Parent - run.First + 1 : 0,
-                Start: s.Start - run.Offset,
-                End: s.End ? s.End - run.Offset : 0,
-              })),
+              Spans: source.Spans.slice(run.First - 1, run.First - 1 + run.Count).map((s) => {
+                // Preserve lazy Input accessors when switching runs.
+                const local = Object.defineProperties({}, Object.getOwnPropertyDescriptors(s));
+                return Object.assign(local, {
+                  ID: s.ID - run.First + 1,
+                  Parent: s.Parent ? s.Parent - run.First + 1 : 0,
+                  Start: s.Start - run.Offset,
+                  End: s.End ? s.End - run.Offset : 0,
+                });
+              }),
             }
           : source;
         const all = data.Spans,
@@ -2565,6 +2674,86 @@
             )
             .join("");
         }
+        function currentInput(input) {
+          if (!Array.isArray(input) || !input.length || !input.at(-1)?.role) return { visible: input };
+          let start = input.length - 1;
+          // Parallel tools return a batch of results for one model step.
+          if (input[start].role === "tool")
+            while (start && input[start - 1]?.role === "tool") start--;
+          return { visible: input.slice(start), hidden: start };
+        }
+        function messageCards(value, fallback) {
+          const block = (v) => {
+            if (typeof v === "string") {
+              if (!/^[\s]*[\[{]/.test(v)) return '<div class="prose">' + esc(v) + "</div>";
+              try {
+                v = JSON.parse(v);
+              } catch {
+                return '<div class="prose">' + esc(v) + "</div>";
+              }
+            }
+            return "<pre>" + syntax(v) + "</pre>";
+          };
+          const messages = Array.isArray(value) && value.length && value.every((m) => m?.role)
+            ? value : [value];
+          return messages.map((m) => {
+            const role = m?.role || fallback;
+            const tone = role === "assistant" ? "reply" : role === "user" ? "request" : role === "tool" ? "result" : "";
+            const title = m?.tool_name || m?.name;
+            let body = "";
+            if (m?.reasoning_content)
+              body += "<details><summary>Reasoning</summary>" + block(m.reasoning_content) + "</details>";
+            const content = m?.multi_content ?? m?.user_input_multi_content ?? m?.assistant_output_multi_content ?? m?.content;
+            if (Array.isArray(content))
+              body += content.map((part) => block(part?.text ?? part)).join("");
+            else if (content != null && content !== "") body += block(content);
+            if (Array.isArray(m?.tool_calls))
+              for (const call of m.tool_calls) {
+                const fn = call?.function;
+                body += '<div class="invocation"><b>Tool call</b> ' + esc(fn?.name || "") + "</div>" +
+                  block(fn?.arguments ?? call);
+              }
+            if (!body) body = m?.role && content === "" ? '<small>Empty message</small>' : block(m);
+            return '<div class="message ' + tone + '"><div class="roleName"><b>' + esc(role) + "</b>" +
+              (title ? "<span>" + esc(title) + "</span>" : "") + "</div>" + body + "</div>";
+          }).join("");
+        }
+        function bindHistory(input, hidden) {
+          const payload = $("payload"), past = $("pastMessages"),
+            toggle = $("toggleHistory"), older = $("older");
+          let remaining = hidden;
+          function prepend() {
+            // Preserve the position of the first previously visible item,
+            // even for tool results taller than the entire inspector.
+            const anchor = past.firstElementChild || toggle;
+            const top = anchor.getBoundingClientRect().top;
+            const start = Math.max(0, remaining - 5);
+            past.insertAdjacentHTML("afterbegin", messageCards(input.slice(start, remaining), "message"));
+            remaining = start;
+            older.hidden = !remaining;
+            older.textContent = "Earlier messages · " + remaining;
+            const shown = hidden - remaining;
+            toggle.textContent = "↑ " + shown + (shown === 1 ? " message" : " messages") + " above · Collapse";
+            toggle.setAttribute("aria-expanded", "true");
+            payload.scrollTop += anchor.getBoundingClientRect().top - top;
+          }
+          older.onclick = prepend;
+          toggle.onclick = () => {
+            if (remaining === hidden) {
+              // Short conversations otherwise grow the panel instead of scrolling.
+              payload.style.setProperty("--historyHeight", payload.getBoundingClientRect().height + "px");
+              prepend();
+              return;
+            }
+            past.replaceChildren();
+            remaining = hidden;
+            older.hidden = true;
+            toggle.textContent = "Earlier messages · " + hidden;
+            toggle.setAttribute("aria-expanded", "false");
+            payload.style.removeProperty("--historyHeight");
+            payload.scrollTop = 0;
+          };
+        }
         function details() {
           const s = selected,
             path = [];
@@ -2592,13 +2781,16 @@
               ["Cached input", num(cachedOf(s))],
               ["Output", num(s.Completion)],
             );
+          const chat = !tab && s.Kind === "ChatModel";
+          const input = tab ? null : s.Input;
+          const { visible, hidden } = chat ? currentInput(input) : { visible: input };
           const panels = tab
             ? [["JSON", s]]
             : [
                 ...(s.Error ? [["Error", s.Error]] : []),
-                [s.Kind === "Tool" ? "Arguments" : "Input", s.Input],
+                [s.Kind === "Tool" ? "Arguments" : "Input", visible],
                 ["Output", s.Output],
-              ];
+              ].filter(([, v]) => !chat || v != null);
           $("inspector").innerHTML =
             '<div class="details"><div class="flex">' +
             badge(s.Kind) +
@@ -2624,6 +2816,11 @@
               .map((t, i) => '<button class="' + (tab === i ? "active" : "") + '">' + t + "</button>")
               .join("") +
             '</div><div id="payload">' +
+            (hidden ? `<div id="history">
+              <button id="older" hidden></button>
+              <div id="pastMessages"></div>
+              <button id="toggleHistory" aria-expanded="false" aria-controls="pastMessages">Earlier messages · ${hidden}</button>
+            </div>` : "") +
             panels
               .map(
                 ([t, v], i) =>
@@ -2635,12 +2832,14 @@
                   i +
                   '">' +
                   icon("copy") +
-                  "</button></div><pre>" +
-                  syntax(v) +
-                  "</pre>",
+                  "</button></div>" +
+                  (chat && t !== "Error"
+                    ? messageCards(v, t === "Output" ? "assistant" : "user")
+                    : "<pre>" + syntax(v) + "</pre>"),
               )
               .join("") +
             "</div>";
+          if (hidden) bindHistory(input, hidden);
           if ($("focus")) $("focus").onclick = () => scope(s.ID);
           document.querySelectorAll(".tabs button").forEach(
             (b, i) =>
@@ -3682,3 +3881,191 @@
     </script>
   </body>
 </html>
+<!--Copyright 2016 The Inter Project Authors (https://github.com/rsms/inter) Inter-Italic[opsz,wght].ttf: Copyright 2016 The Inter Project Authors (https://github.com/rsms/inter)
+
+This Font Software is licensed under the SIL Open Font License, Version 1.1.
+This license is copied below, and is also available with a FAQ at:
+http://scripts.sil.org/OFL
+
+
+-----------------------------------------------------------
+SIL OPEN FONT LICENSE Version 1.1 - 26 February 2007
+-----------------------------------------------------------
+
+PREAMBLE
+The goals of the Open Font License (OFL) are to stimulate worldwide
+development of collaborative font projects, to support the font creation
+efforts of academic and linguistic communities, and to provide a free and
+open framework in which fonts may be shared and improved in partnership
+with others.
+
+The OFL allows the licensed fonts to be used, studied, modified and
+redistributed freely as long as they are not sold by themselves. The
+fonts, including any derivative works, can be bundled, embedded,
+redistributed and/or sold with any software provided that any reserved
+names are not used by derivative works. The fonts and derivatives,
+however, cannot be released under any other type of license. The
+requirement for fonts to remain under this license does not apply
+to any document created using the fonts or their derivatives.
+
+DEFINITIONS
+"Font Software" refers to the set of files released by the Copyright
+Holder(s) under this license and clearly marked as such. This may
+include source files, build scripts and documentation.
+
+"Reserved Font Name" refers to any names specified as such after the
+copyright statement(s).
+
+"Original Version" refers to the collection of Font Software components as
+distributed by the Copyright Holder(s).
+
+"Modified Version" refers to any derivative made by adding to, deleting,
+or substituting -- in part or in whole -- any of the components of the
+Original Version, by changing formats or by porting the Font Software to a
+new environment.
+
+"Author" refers to any designer, engineer, programmer, technical
+writer or other person who contributed to the Font Software.
+
+PERMISSION & CONDITIONS
+Permission is hereby granted, free of charge, to any person obtaining
+a copy of the Font Software, to use, study, copy, merge, embed, modify,
+redistribute, and sell modified and unmodified copies of the Font
+Software, subject to the following conditions:
+
+1) Neither the Font Software nor any of its individual components,
+in Original or Modified Versions, may be sold by itself.
+
+2) Original or Modified Versions of the Font Software may be bundled,
+redistributed and/or sold with any software, provided that each copy
+contains the above copyright notice and this license. These can be
+included either as stand-alone text files, human-readable headers or
+in the appropriate machine-readable metadata fields within text or
+binary files as long as those fields can be easily viewed by the user.
+
+3) No Modified Version of the Font Software may use the Reserved Font
+Name(s) unless explicit written permission is granted by the corresponding
+Copyright Holder. This restriction only applies to the primary font name as
+presented to the users.
+
+4) The name(s) of the Copyright Holder(s) or the Author(s) of the Font
+Software shall not be used to promote, endorse or advertise any
+Modified Version, except to acknowledge the contribution(s) of the
+Copyright Holder(s) and the Author(s) or with their explicit written
+permission.
+
+5) The Font Software, modified or unmodified, in part or in whole,
+must be distributed entirely under this license, and must not be
+distributed under any other license. The requirement for fonts to
+remain under this license does not apply to any document created
+using the Font Software.
+
+TERMINATION
+This license becomes null and void if any of the above conditions are
+not met.
+
+DISCLAIMER
+THE FONT SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND,
+EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO ANY WARRANTIES OF
+MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT
+OF COPYRIGHT, PATENT, TRADEMARK, OR OTHER RIGHT. IN NO EVENT SHALL THE
+COPYRIGHT HOLDER BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY,
+INCLUDING ANY GENERAL, SPECIAL, INDIRECT, INCIDENTAL, OR CONSEQUENTIAL
+DAMAGES, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING
+FROM, OUT OF THE USE OR INABILITY TO USE THE FONT SOFTWARE OR FROM
+OTHER DEALINGS IN THE FONT SOFTWARE.
+
+Copyright 2020 The JetBrains Mono Project Authors (https://github.com/JetBrains/JetBrainsMono) JetBrainsMono-Italic[wght].ttf: Copyright 2020 The JetBrains Mono Project Authors (https://github.com/JetBrains/JetBrainsMono)
+
+This Font Software is licensed under the SIL Open Font License, Version 1.1.
+This license is copied below, and is also available with a FAQ at:
+http://scripts.sil.org/OFL
+
+
+-----------------------------------------------------------
+SIL OPEN FONT LICENSE Version 1.1 - 26 February 2007
+-----------------------------------------------------------
+
+PREAMBLE
+The goals of the Open Font License (OFL) are to stimulate worldwide
+development of collaborative font projects, to support the font creation
+efforts of academic and linguistic communities, and to provide a free and
+open framework in which fonts may be shared and improved in partnership
+with others.
+
+The OFL allows the licensed fonts to be used, studied, modified and
+redistributed freely as long as they are not sold by themselves. The
+fonts, including any derivative works, can be bundled, embedded,
+redistributed and/or sold with any software provided that any reserved
+names are not used by derivative works. The fonts and derivatives,
+however, cannot be released under any other type of license. The
+requirement for fonts to remain under this license does not apply
+to any document created using the fonts or their derivatives.
+
+DEFINITIONS
+"Font Software" refers to the set of files released by the Copyright
+Holder(s) under this license and clearly marked as such. This may
+include source files, build scripts and documentation.
+
+"Reserved Font Name" refers to any names specified as such after the
+copyright statement(s).
+
+"Original Version" refers to the collection of Font Software components as
+distributed by the Copyright Holder(s).
+
+"Modified Version" refers to any derivative made by adding to, deleting,
+or substituting -- in part or in whole -- any of the components of the
+Original Version, by changing formats or by porting the Font Software to a
+new environment.
+
+"Author" refers to any designer, engineer, programmer, technical
+writer or other person who contributed to the Font Software.
+
+PERMISSION & CONDITIONS
+Permission is hereby granted, free of charge, to any person obtaining
+a copy of the Font Software, to use, study, copy, merge, embed, modify,
+redistribute, and sell modified and unmodified copies of the Font
+Software, subject to the following conditions:
+
+1) Neither the Font Software nor any of its individual components,
+in Original or Modified Versions, may be sold by itself.
+
+2) Original or Modified Versions of the Font Software may be bundled,
+redistributed and/or sold with any software, provided that each copy
+contains the above copyright notice and this license. These can be
+included either as stand-alone text files, human-readable headers or
+in the appropriate machine-readable metadata fields within text or
+binary files as long as those fields can be easily viewed by the user.
+
+3) No Modified Version of the Font Software may use the Reserved Font
+Name(s) unless explicit written permission is granted by the corresponding
+Copyright Holder. This restriction only applies to the primary font name as
+presented to the users.
+
+4) The name(s) of the Copyright Holder(s) or the Author(s) of the Font
+Software shall not be used to promote, endorse or advertise any
+Modified Version, except to acknowledge the contribution(s) of the
+Copyright Holder(s) and the Author(s) or with their explicit written
+permission.
+
+5) The Font Software, modified or unmodified, in part or in whole,
+must be distributed entirely under this license, and must not be
+distributed under any other license. The requirement for fonts to
+remain under this license does not apply to any document created
+using the Font Software.
+
+TERMINATION
+This license becomes null and void if any of the above conditions are
+not met.
+
+DISCLAIMER
+THE FONT SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND,
+EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO ANY WARRANTIES OF
+MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT
+OF COPYRIGHT, PATENT, TRADEMARK, OR OTHER RIGHT. IN NO EVENT SHALL THE
+COPYRIGHT HOLDER BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY,
+INCLUDING ANY GENERAL, SPECIAL, INDIRECT, INCIDENTAL, OR CONSEQUENTIAL
+DAMAGES, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING
+FROM, OUT OF THE USE OR INABILITY TO USE THE FONT SOFTWARE OR FROM
+OTHER DEALINGS IN THE FONT SOFTWARE.
+-->

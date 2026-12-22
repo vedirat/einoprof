@@ -168,3 +168,56 @@ test("concurrency measures overlap, ignores missing ends and preserves short pea
   assert.equal(result.missing, 1);
   assert.equal(concurrency([], 0).mean, 0);
 });
+
+const { currentInput, messageCards } = require("node:vm").runInNewContext(
+  html.slice(html.indexOf("const json = (v)"), html.indexOf("function details()")) +
+    "({currentInput, messageCards})",
+  { esc: (s) => String(s).replaceAll("<", "&lt;") },
+);
+test("model details keep only the latest input or the final batch of tool results", () => {
+  const messages = [{ role: "system" }, { role: "user" }];
+  assert.deepEqual(currentInput(messages).visible, messages.slice(1));
+  messages.push({ role: "assistant" }, { role: "tool" }, { role: "tool" });
+  assert.equal(currentInput(messages).hidden, 3);
+  assert.deepEqual(currentInput(messages).visible, messages.slice(3));
+  assert.equal(currentInput("plain").visible, "plain");
+});
+test("model cards escape text, parse tool arguments and omit response metadata", () => {
+  const cards = messageCards([
+    { role: "user", content: "", user_input_multi_content: [{ text: "<img>" }] },
+    { role: "assistant", tool_calls: [{ function: { name: "lookup", arguments: '{"q":1}' } }],
+      response_meta: { extra: "internal" } },
+    { role: "tool", tool_name: "lookup", content: "{invalid" },
+  ]);
+  assert.match(cards, /&lt;img>/);
+  assert.match(cards, /Tool call.*lookup/);
+  assert.match(cards, /class="key">"q"/);
+  assert.match(cards, /\{invalid/);
+  assert.doesNotMatch(cards, /internal|<img>/);
+});
+
+test("compact inputs expand lazily and export as ordinary arrays after summarization", () => {
+  const attachInputs = require("node:vm").runInNewContext(
+    "(" + html.slice(html.indexOf("function attachInputs("), html.indexOf("attachInputs(source);")) + ")",
+  );
+  const messages = ["system", "question", "summary"];
+  const trace = {
+    Messages: messages,
+    Nodes: [
+      { Prev: 0, Message: 1 },
+      { Prev: 1, Message: 2 },
+      { Prev: 1, Message: 3 },
+      { Prev: 3, Message: 2 },
+    ],
+    Spans: [{ History: 2, Input: null }, { History: 4, Input: null }, { Input: "legacy" }],
+  };
+  attachInputs(trace);
+  assert.equal(typeof Object.getOwnPropertyDescriptor(trace.Spans[0], "Input").get, "function");
+  assert.deepEqual(JSON.parse(JSON.stringify(trace)), {
+    Spans: [
+      { Input: ["system", "question"] },
+      { Input: ["system", "summary", "question"] },
+      { Input: "legacy" },
+    ],
+  });
+});
