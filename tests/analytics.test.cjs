@@ -169,10 +169,11 @@ test("concurrency measures overlap, ignores missing ends and preserves short pea
   assert.equal(concurrency([], 0).mean, 0);
 });
 
-const { currentInput, messageCards } = require("node:vm").runInNewContext(
-  html.slice(html.indexOf("const json = (v)"), html.indexOf("function details()")) +
-    "({currentInput, messageCards})",
-  { esc: (s) => String(s).replaceAll("<", "&lt;") },
+const { currentInput, messageCards, outputView } = require("node:vm").runInNewContext(
+  html.slice(html.indexOf("const markdown = window.markdownit"), html.indexOf("const observers = [];")) +
+    html.slice(html.indexOf("const json = (v)"), html.indexOf("function details()")) +
+    "({currentInput, messageCards, outputView})",
+  { esc: (s) => String(s).replaceAll("<", "&lt;"), window: { markdownit: require("../web/vendor/markdown-it.min.js") }, delegate: () => false },
 );
 test("model details keep only the latest input or the final batch of tool results", () => {
   const messages = [{ role: "system" }, { role: "user" }];
@@ -250,4 +251,48 @@ test("generation usage alone is never counted as added input", () => {
   assert.equal(result.largest.bytes, 2);
   assert.equal(spikeEvidence(previousCall, null).largest, null);
   assert.equal(spikeEvidence({ Reasoning: 300 }, []).reasoning, 300);
+});
+
+test("agent and model outputs render Markdown with separate collapsed metadata", () => {
+  for (const Kind of ["Agent", "ChatModel"]) {
+    const card = outputView({ Kind, Output: {
+      role: "assistant",
+      content: "## Result\n\n**yes**\n\n|A|B|\n|---|---|\n|1|2|\n\n~~~go\nx := 1\n~~~",
+      response_meta: { finish_reason: "stop" },
+      extra: { id: 42 },
+    } });
+    const [body, meta] = card.split('<details class="metadata">');
+    assert.match(body, /<h2>Result<\/h2>/);
+    assert.match(body, /<strong>yes<\/strong>/);
+    assert.match(body, /<table>/);
+    assert.match(body, /<code class="language-go">/);
+    assert.doesNotMatch(body, /finish_reason/);
+    assert.match(meta, /finish_reason/);
+    assert.match(meta, /extra/);
+    assert.doesNotMatch(meta, /Result/);
+  }
+});
+
+test("Markdown never embeds raw HTML, image requests or executable links", () => {
+  const card = outputView({ Kind: "Agent", Output:
+    '<img src=x> ![image](https://example.org/x) [bad](javascript:alert(1)) [ok](https://example.org)' });
+  assert.doesNotMatch(card, /<img|href="javascript:/i);
+  assert.match(card, /&lt;img/);
+  assert.match(card, /href="https:\/\/example.org" target="_blank" rel="noopener noreferrer"/);
+});
+
+test("structured outputs retain JSON formatting and multipart text supports Markdown", () => {
+  assert.match(outputView({ Kind: "Agent", Output: { content: '{"x":1}' } }), /class="key"/);
+  assert.match(outputView({ Kind: "ChatModel", Output: {
+    assistant_output_multi_content: [{ text: "**ok**" }],
+  } }), /<strong>ok<\/strong>/);
+  assert.doesNotMatch(outputView({ Kind: "Tool", Output: "**raw**" }), /<strong>/);
+});
+
+test("raw output preserves original line breaks and escapes markup", () => {
+  const card = outputView({ Kind: "Agent", Output: "**bold**\n  <tag>\n" });
+  assert.match(card, /data-output-mode="rendered" aria-pressed="true"/);
+  assert.match(card, /data-output-mode="raw" aria-pressed="false"/);
+  assert.ok(card.includes('<div class="originalText">**bold**\n  &lt;tag>\n</div>'));
+  assert.doesNotMatch(outputView({ Kind: "ChatModel", Output: { tool_calls: [{}] } }), /data-output-mode/);
 });

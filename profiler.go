@@ -26,6 +26,9 @@ import (
 //go:embed web/report.html
 var template []byte
 
+//go:embed web/vendor/markdown-it.min.js
+var markdownJS []byte
+
 //go:embed web/fonts/inter-latin-wght-normal.woff2
 var latin []byte
 
@@ -402,6 +405,7 @@ func renderHTML(r report) ([]byte, error) {
 	html := bytes.Replace(template, []byte("FONT_LATIN"), []byte(base64.StdEncoding.EncodeToString(latin)), 1)
 	html = bytes.Replace(html, []byte("FONT_CYR"), []byte(base64.StdEncoding.EncodeToString(cyr)), 1)
 	html = bytes.Replace(html, []byte("FONT_MONO"), []byte(base64.StdEncoding.EncodeToString(mono)), 1)
+	html = bytes.Replace(html, []byte("/* MARKDOWN_IT */"), markdownJS, 1)
 	html = append(html, []byte("<!--"+string(license)+"\n"+string(monoLicense)+"-->")...)
 	return bytes.Replace(html, []byte("TRACE_DATA"), data, 1), nil
 }

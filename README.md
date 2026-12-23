@@ -8,6 +8,8 @@ Eino Profiler records Go agents built with Eino ADK. Open a standalone HTML repo
 
 Download the [TripPlanner report](examples/reports/trace.html) and open it in a browser. Select call **#17** in **Timeline** to see how the assistant combined the flight and hotel quotes. **Details** shows the latest input and the model’s response. When several tools return results together, each gets its own card.
 
+Agent and model responses render Markdown locally, including tables, lists and code blocks. Switch from **Rendered** to **Raw** to see the original text and line breaks. Expand **Metadata** for usage and other response fields. The report displays raw HTML as text and does not load remote images.
+
 Select **Earlier messages** and scroll up to read the preceding messages. Each click adds up to five messages above your current position. Try the [long trace](examples/reports/long-trace.html) to explore a longer conversation. The **JSON** tab shows the complete input and output for the selected call.
 
 ## Install

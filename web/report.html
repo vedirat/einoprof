@@ -1802,7 +1802,7 @@
     #payload {
       padding: 10px 15px;
     }
-    #payload .message {
+    .message {
       --role: var(--muted);
       margin: 5px 0 14px;
       border: 1px solid var(--line);
@@ -1812,7 +1812,7 @@
       background: var(--paper);
     }
     #payload .request { --role: var(--accent); }
-    #payload .reply { --role: var(--code); }
+    .message.reply { --role: var(--code); }
     #payload .result { --role: var(--good); }
     .message .roleName {
       display: flex;
@@ -1821,6 +1821,35 @@
       padding: 7px 11px;
       font-size: 12px;
       background: color-mix(in srgb, var(--role) 8%, var(--paper));
+    }
+    .outputMode {
+      display: flex;
+      margin-left: auto;
+      padding: 2px;
+      border-radius: 5px;
+      background: var(--soft);
+    }
+    .outputMode button {
+      height: 24px;
+      padding: 0 8px;
+      border: none;
+      background: transparent;
+      font-size: 11px;
+      color: var(--muted);
+    }
+    .outputMode button[aria-pressed="true"] {
+      background: var(--paper);
+      color: var(--accent);
+      box-shadow: 0 1px 3px #0002;
+    }
+    .message .originalText {
+      white-space: pre-wrap;
+      font: 12px/1.6 var(--mono);
+      padding: 12px;
+    }
+    .message:not(.showRaw) .originalText,
+    .message.showRaw .renderedText {
+      display: none;
     }
     .message .roleName b {
       color: var(--role);
@@ -1845,6 +1874,75 @@
     .message pre {
       margin: 0;
       border: none;
+    }
+    .message .markdown {
+      padding: 12px;
+      font-size: 13px;
+      line-height: 1.6;
+      overflow-x: auto;
+    }
+    .markdown :is(h1, h2, h3, h4, h5, h6, strong) {
+      max-width: none;
+      white-space: normal;
+      overflow: visible;
+      font-weight: 650;
+    }
+    .markdown h1 { font-size: 18px; }
+    .markdown h2 { font-size: 16px; }
+    .markdown h3 { font-size: 14px; }
+    .markdown :is(p, ul, ol, pre, blockquote, table, h1, h2, h3, h4, h5, h6) {
+      margin: 0 0 10px;
+    }
+    .markdown :last-child { margin-bottom: 0; }
+    .markdown :is(ul, ol) { padding-left: 21px; }
+    .markdown li + li { margin-top: 4px; }
+    .markdown blockquote {
+      padding-left: 10px;
+      color: var(--muted);
+      border-left: 3px solid var(--accent);
+    }
+    .markdown a { color: var(--accent); text-decoration: underline; }
+    .markdown code { font: 12px/1.6 var(--mono); }
+    .markdown :not(pre) > code {
+      background: var(--soft);
+      color: var(--code);
+      padding: 2px 4px;
+      border-radius: 4px;
+    }
+    .markdown pre {
+      white-space: pre;
+      overflow-x: auto;
+      border: 1px solid var(--line);
+      border-radius: 5px;
+      padding: 10px;
+    }
+    .markdown table {
+      white-space: normal;
+      text-align: left;
+      border: 1px solid var(--line);
+    }
+    .markdown :is(th, td) {
+      padding: 6px 9px;
+      min-width: 65px;
+      vertical-align: top;
+    }
+    .message .metadata {
+      border-top: 1px solid var(--line);
+      background: var(--bg);
+    }
+    .message .metadata summary {
+      padding: 8px 12px;
+      color: var(--muted);
+      font-size: 12px;
+    }
+    #analysis .message details {
+      padding: 0;
+      margin: 0;
+    }
+    #analysis .message summary { padding: 9px 12px; }
+    .flowPayload .message, .exchangeBody .message {
+      max-height: 420px;
+      overflow: auto;
     }
     .invocation {
       padding: 9px 12px;
@@ -2172,6 +2270,7 @@
       </main>
       <div id="toast" hidden></div>
     </div>
+    <script>/* MARKDOWN_IT */</script>
     <script type="application/json" id="data">
       TRACE_DATA
     </script>
@@ -2206,6 +2305,16 @@
         }
       }
       attachInputs(source);
+      // Report content is untrusted. No raw HTML, remote images or local URLs.
+      const markdown = window.markdownit({ html: false });
+      markdown.validateLink = (url) => /^https?:\/\//i.test(url);
+      markdown.renderer.rules.image = (tokens, index) =>
+        markdown.utils.escapeHtml(tokens[index].content || "[image]");
+      markdown.renderer.rules.link_open = (tokens, index, options, env, renderer) => {
+        tokens[index].attrSet("target", "_blank");
+        tokens[index].attrSet("rel", "noopener noreferrer");
+        return renderer.renderToken(tokens, index, options);
+      };
       const observers = [];
       function observe(el, fn) {
         const observer = new ResizeObserver(fn);
@@ -2216,6 +2325,13 @@
       function mount(index = -1, initial = "timeline") {
         for (const o of observers.splice(0)) o.disconnect();
         $("app").replaceWith(pristine.cloneNode(true));
+        $("app").addEventListener("click", (event) => {
+          const button = event.target.closest("[data-output-mode]");
+          if (!button) return;
+          button.closest(".message").classList.toggle("showRaw", button.dataset.outputMode === "raw");
+          for (const option of button.parentElement.children)
+            option.setAttribute("aria-pressed", String(option === button));
+        });
         const run = runs[index],
           combined = runs.length > 0 && !run;
         const data = run
@@ -2780,17 +2896,18 @@
             while (start && input[start - 1]?.role === "tool") start--;
           return { visible: input.slice(start), hidden: start };
         }
-        function messageCards(value, fallback) {
-          const block = (v) => {
-            if (typeof v === "string") {
-              if (!/^[\s]*[\[{]/.test(v)) return '<div class="prose">' + esc(v) + "</div>";
+        function messageCards(value, fallback, output = false) {
+          const block = (v, format = false) => {
+            if (typeof v !== "string") return "<pre>" + syntax(v) + "</pre>";
+            if (/^\s*[\[{]/.test(v)) {
               try {
-                v = JSON.parse(v);
+                return "<pre>" + syntax(JSON.parse(v)) + "</pre>";
               } catch {
-                return '<div class="prose">' + esc(v) + "</div>";
+                // Markdown links and ordinary text can start with a bracket.
               }
             }
-            return "<pre>" + syntax(v) + "</pre>";
+            return format ? '<div class="markdown">' + markdown.render(v) + "</div>"
+              : '<div class="prose">' + esc(v) + "</div>";
           };
           const messages = Array.isArray(value) && value.length && value.every((m) => m?.role)
             ? value : [value];
@@ -2801,20 +2918,45 @@
             let body = "";
             if (m?.reasoning_content)
               body += "<details><summary>Reasoning</summary>" + block(m.reasoning_content) + "</details>";
-            const content = m?.multi_content ?? m?.user_input_multi_content ?? m?.assistant_output_multi_content ?? m?.content;
+            const content = typeof m === "string" ? m :
+              m?.multi_content ?? m?.user_input_multi_content ?? m?.assistant_output_multi_content ?? m?.content;
+            let modes = "";
+            const renderPart = (text) => {
+              if (!output || typeof text !== "string" || !text) return block(text);
+              modes = `<div class="outputMode" role="group" aria-label="Output format">
+                <button data-output-mode="rendered" aria-pressed="true">Rendered</button>
+                <button data-output-mode="raw" aria-pressed="false">Raw</button>
+              </div>`;
+              return '<div class="renderedText">' + block(text, true) + "</div>" +
+                '<div class="originalText">' + esc(text) + "</div>";
+            };
             if (Array.isArray(content))
-              body += content.map((part) => block(part?.text ?? part)).join("");
-            else if (content != null && content !== "") body += block(content);
+              body += content.map((part) => renderPart(part?.text ?? part)).join("");
+            else if (content != null && content !== "") body += renderPart(content);
             if (Array.isArray(m?.tool_calls))
               for (const call of m.tool_calls) {
                 const fn = call?.function;
                 body += '<div class="invocation"><b>Tool call</b> ' + esc(fn?.name || "") + "</div>" +
                   block(fn?.arguments ?? call);
               }
-            if (!body) body = m?.role && content === "" ? '<small>Empty message</small>' : block(m);
+            const message = m && typeof m === "object" &&
+              (m.role || content != null || m.tool_calls || m.response_meta || m.reasoning_content);
+            if (!body) body = message || m === "" ? '<small>Empty message</small>' : block(m);
+            if (output && message) {
+              const rendered = ["role", "content", "multi_content", "user_input_multi_content",
+                "assistant_output_multi_content", "reasoning_content", "tool_calls"];
+              const metadata = Object.fromEntries(Object.entries(m).filter(([key]) => !rendered.includes(key)));
+              if (Object.keys(metadata).length)
+                body += '<details class="metadata"><summary>Metadata</summary><pre>' + syntax(metadata) + "</pre></details>";
+            }
             return '<div class="message ' + tone + '"><div class="roleName"><b>' + esc(role) + "</b>" +
-              (title ? "<span>" + esc(title) + "</span>" : "") + "</div>" + body + "</div>";
+              (title ? "<span>" + esc(title) + "</span>" : "") + modes + "</div>" + body + "</div>";
           }).join("");
+        }
+        function outputView(s) {
+          if (s.Output != null && (s.Kind === "Agent" || s.Kind === "ChatModel" || delegate(s)))
+            return messageCards(s.Output, "assistant", true);
+          return "<pre>" + syntax(s.Output ?? null) + "</pre>";
         }
         function bindHistory(input, hidden) {
           const payload = $("payload"), past = $("pastMessages"),
@@ -2931,8 +3073,8 @@
                   '">' +
                   icon("copy") +
                   "</button></div>" +
-                  (chat && t !== "Error"
-                    ? messageCards(v, t === "Output" ? "assistant" : "user")
+                  (t === "Output" ? outputView(s)
+                    : chat && t === "Input" ? messageCards(v, "user")
                     : "<pre>" + syntax(v) + "</pre>"),
               )
               .join("") +
@@ -3468,7 +3610,7 @@
             $("flowDetails").innerHTML = `<div class="flowDetailHead">${badge(s.Kind)}<b>${esc(name(s))}</b>
  <small>#${s.ID} · ${duration(s)}${count ? " · Occurrence " + count : ""}${s.CallID ? " · " + esc(s.CallID) : ""}</small>
  <small>${esc(parts.join(" › "))}</small>${jump(s, "Open in timeline " + icon("right"))}</div>
- <div class="flowPayload"><div><b>${s.Kind === "Tool" ? "Arguments" : "Input"}</b><pre>${esc(json(s.Input))}</pre></div><div><b>${s.Error ? "Error" : "Output"}</b><pre>${esc(json(s.Error || s.Output))}</pre></div></div>`;
+ <div class="flowPayload"><div><b>${s.Kind === "Tool" ? "Arguments" : "Input"}</b><pre>${esc(json(s.Input))}</pre></div><div><b>${s.Error ? "Error" : "Output"}</b>${s.Error ? "<pre>" + esc(json(s.Error)) + "</pre>" : outputView(s)}</div></div>`;
           }
           let lastWindow = "";
           const container = $("flowNodes"),
@@ -3845,7 +3987,7 @@
           const sections = [
             ...(parts.length ? [["added", "expand", "Inspect added messages", request]] : []),
             ["response", "ChatModel", "Model response",
-              '<p class="note">Generated after the input increased.</p>' + code(s.Output)],
+              '<p class="note">Generated after the input increased.</p>' + outputView(s)],
           ];
           const controls = sections.map(([id, glyph, label]) =>
             `<button data-exchange="spike-${id}" aria-controls="spike-${id}" aria-expanded="false">

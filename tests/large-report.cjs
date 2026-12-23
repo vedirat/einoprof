@@ -9,6 +9,7 @@ const os = require("node:os");
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), "einoprof-"));
 const template = fs
   .readFileSync(path.join(__dirname, "../web/report.html"), "utf8")
+  .replace("/* MARKDOWN_IT */", () => fs.readFileSync(path.join(__dirname, "../web/vendor/markdown-it.min.js"), "utf8"))
   .replace("FONT_MONO", fs.readFileSync(path.join(__dirname, "../web/fonts/mono.woff2")).toString("base64"))
   .replace(
     "FONT_LATIN",
