@@ -26,7 +26,7 @@ import (
 //go:embed web/report.html
 var template []byte
 
-//go:embed web/vendor/markdown-it.min.js
+//go:embed web/assets/markdown-it.min.js
 var markdownJS []byte
 
 //go:embed web/fonts/inter-latin-wght-normal.woff2

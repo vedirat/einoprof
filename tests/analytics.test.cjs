@@ -173,7 +173,7 @@ const { currentInput, messageCards, outputView } = require("node:vm").runInNewCo
   html.slice(html.indexOf("const markdown = window.markdownit"), html.indexOf("const observers = [];")) +
     html.slice(html.indexOf("const json = (v)"), html.indexOf("function details()")) +
     "({currentInput, messageCards, outputView})",
-  { esc: (s) => String(s).replaceAll("<", "&lt;"), window: { markdownit: require("../web/vendor/markdown-it.min.js") }, delegate: () => false },
+  { esc: (s) => String(s).replaceAll("<", "&lt;"), window: { markdownit: require("../web/assets/markdown-it.min.js") }, delegate: () => false },
 );
 test("model details keep only the latest input or the final batch of tool results", () => {
   const messages = [{ role: "system" }, { role: "user" }];

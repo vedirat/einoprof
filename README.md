@@ -84,4 +84,4 @@ If a span has a `History` ID, start at `Nodes[History - 1]`. Read each node’s 
 
 Eino Profiler is available under the [MIT License](LICENSE).
 
-The bundled [fonts](web/fonts/) and [markdown-it](web/vendor/markdown-it.min.js) retain their respective licenses.
+The bundled [fonts](web/fonts/) and [markdown-it](web/assets/markdown-it.min.js) retain their respective licenses.
